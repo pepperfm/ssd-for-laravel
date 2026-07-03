@@ -15,7 +15,7 @@ casts nested DTOs, converts iterable items, and serializes DTOs back to arrays o
 ## Requirements
 
 - PHP `^8.4`
-- `illuminate/support` `^13.0`
+- `illuminate/support` `^12.0`
 
 ## Installation
 
