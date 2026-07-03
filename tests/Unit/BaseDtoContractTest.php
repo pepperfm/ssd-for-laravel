@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 use Pepperfm\Ssd\Tests\Fixtures\ContractChildDto;
 use Pepperfm\Ssd\Tests\Fixtures\ContractDto;
+use Pepperfm\Ssd\Tests\Fixtures\AliasCollisionDto;
+use Pepperfm\Ssd\Tests\Fixtures\InvalidIterableCastDto;
+use Pepperfm\Ssd\Tests\Fixtures\InvalidIterableItemDto;
+use Pepperfm\Ssd\Tests\Fixtures\MagicSetterDto;
+use Pepperfm\Ssd\Tests\Fixtures\NullableUnionDto;
+use Pepperfm\Ssd\Tests\Fixtures\ScalarUnionDto;
+use Pepperfm\Ssd\Tests\Fixtures\UnsupportedUnionDto;
 
 test('it maps aliases and serializes nested dto values', function (): void {
     $dto = ContractDto::make([
@@ -69,6 +76,101 @@ test('it normalizes arrayable traversable and single named inputs', function ():
     expect($fromArrayable->value)->toBe('from arrayable')
         ->and($fromTraversable->value)->toBe('from traversable')
         ->and($fromSingleNamedArgument->value)->toBe('from named argument');
+});
+
+test('it returns null when a resolved magic property is uninitialized', function (): void {
+    $dto = ContractDto::make([
+        'required' => 'present',
+        'child' => ['value' => 'nested'],
+    ]);
+
+    expect($dto->external_name)->toBeNull();
+});
+
+test('it assigns resolved magic properties through the dto conversion pipeline', function (): void {
+    $dto = MagicSetterDto::make();
+
+    $dto->child_payload = ['value' => 'nested'];
+    $dto->item_payloads = [
+        ['value' => 'first'],
+        ['value' => 'second'],
+    ];
+
+    expect($dto->child)->toBeInstanceOf(ContractChildDto::class)
+        ->and($dto->child->value)->toBe('nested')
+        ->and($dto->items[0])->toBeInstanceOf(ContractChildDto::class)
+        ->and($dto->items[0]->value)->toBe('first')
+        ->and($dto->items[1]->value)->toBe('second');
+});
+
+test('it rejects unresolved magic property assignment', function (): void {
+    $dto = MagicSetterDto::make();
+
+    expect(fn() => $dto->missing_payload = 'value')
+        ->toThrow(OutOfBoundsException::class);
+});
+
+test('it resolves isset through magic property aliases', function (): void {
+    $dto = ContractDto::make([
+        'external_name' => 'Ada',
+        'required' => 'present',
+        'child' => ['value' => 'nested'],
+    ]);
+    $nullable = ContractDto::make([
+        'external_name' => 'Ada',
+        'required' => 'present',
+        'nullable' => null,
+        'child' => ['value' => 'nested'],
+    ]);
+    $uninitialized = ContractDto::make([
+        'required' => 'present',
+        'child' => ['value' => 'nested'],
+    ]);
+
+    expect(isset($dto->external_name))->toBeTrue()
+        ->and(isset($dto->displayName))->toBeTrue()
+        ->and(isset($nullable->nullable))->toBeFalse()
+        ->and(isset($uninitialized->external_name))->toBeFalse()
+        ->and(isset($dto->missing))->toBeFalse();
+});
+
+test('it collects traversable inputs into dto instances', function (): void {
+    $collection = ContractChildDto::collect(new ArrayIterator([
+        'first' => ['value' => 'one'],
+        'second' => ['value' => 'two'],
+    ]));
+
+    expect($collection)->toHaveKeys(['first', 'second'])
+        ->and($collection->get('first'))->toBeInstanceOf(ContractChildDto::class)
+        ->and($collection->get('first')->value)->toBe('one')
+        ->and($collection->get('second')->value)->toBe('two');
+});
+
+test('it supports builtin unions and nullable dto unions', function (): void {
+    $scalar = ScalarUnionDto::make(value: 42);
+    $nullable = NullableUnionDto::make(child: ['value' => 'nested']);
+
+    expect($scalar->value)->toBe(42)
+        ->and($nullable->child)->toBeInstanceOf(ContractChildDto::class)
+        ->and($nullable->child->value)->toBe('nested')
+        ->and(NullableUnionDto::make(child: null)->child)->toBeNull();
+});
+
+test('it rejects ambiguous union declarations', function (): void {
+    expect(fn() => UnsupportedUnionDto::make(child: ['value' => 'nested']))
+        ->toThrow(LogicException::class, 'unsupported union type');
+});
+
+test('it rejects ambiguous aliases', function (): void {
+    expect(fn() => AliasCollisionDto::make(foo_bar: 'value'))
+        ->toThrow(LogicException::class, 'ambiguous');
+});
+
+test('it rejects invalid iterable attribute configuration', function (): void {
+    expect(fn() => InvalidIterableItemDto::make(items: []))
+        ->toThrow(LogicException::class, 'invalid ToIterable item type')
+        ->and(fn() => InvalidIterableCastDto::make(items: []))
+        ->toThrow(LogicException::class, 'invalid ToIterable cast type');
 });
 
 test('it throws when a magic property cannot be resolved', function (): void {

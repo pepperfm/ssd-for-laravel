@@ -20,7 +20,7 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
      *         reflection: \ReflectionProperty,
      *         mapName: ?string,
      *         toIterable: ?ToIterable,
-     *         typeName: ?string,
+     *         typeName: ?class-string,
      *         allowsNull: bool
      *     }>,
      *     lookup: array<string, string>
@@ -44,27 +44,47 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
         }
     }
 
-    /**
-     * @param string $name
-     *
-     * @return mixed
-     */
-    public function __get(string $name)
+    public function __get(string $name): mixed
     {
         $metadata = static::metadata();
         $propertyName = self::resolvePropertyName($name, $metadata['lookup']);
 
-        if ($propertyName !== null && property_exists($this, $propertyName)) {
-            $reflection = $metadata['properties'][$propertyName]['reflection'];
-
-            if (!$reflection->isInitialized($this)) {
-                return;
-            }
-
-            return $this->$propertyName;
+        if ($propertyName === null || !isset($metadata['properties'][$propertyName])) {
+            throw new \OutOfBoundsException("Property $name does not exist in " . static::class);
         }
 
-        throw new \OutOfBoundsException("Property $name does not exist in " . static::class);
+        $reflection = $metadata['properties'][$propertyName]['reflection'];
+        if (!$reflection->isInitialized($this)) {
+            return null;
+        }
+
+        return $this->$propertyName;
+    }
+
+    public function __set(string $name, mixed $value): void
+    {
+        $metadata = static::metadata();
+        $propertyName = self::resolvePropertyName($name, $metadata['lookup']);
+
+        if ($propertyName === null || !isset($metadata['properties'][$propertyName])) {
+            throw new \OutOfBoundsException("Property $name does not exist in " . static::class);
+        }
+
+        $this->assignValue($propertyName, $value, $metadata['properties'][$propertyName]);
+    }
+
+    public function __isset(string $name): bool
+    {
+        $metadata = static::metadata();
+        $propertyName = self::resolvePropertyName($name, $metadata['lookup']);
+
+        if ($propertyName === null || !isset($metadata['properties'][$propertyName])) {
+            return false;
+        }
+
+        $reflection = $metadata['properties'][$propertyName]['reflection'];
+
+        return $reflection->isInitialized($this) && $this->$propertyName !== null;
     }
 
     public static function make(...$params): static
@@ -76,12 +96,19 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
      * @template TKey of int
      * @template TValue
      *
-     * @param array|Arrayable $params
+     * @param Arrayable|iterable $params
      *
      * @return Collection<TKey, TValue>
      */
-    public static function collect(array|Arrayable $params): Collection
+    public static function collect(Arrayable|iterable $params): Collection
     {
+        if ($params instanceof Arrayable) {
+            $params = $params->toArray();
+        }
+        if ($params instanceof \Traversable) {
+            $params = iterator_to_array($params);
+        }
+
         $collection = collect();
         foreach ($params as $key => $item) {
             $collection->put($key, static::make($item));
@@ -143,7 +170,7 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
      *          reflection: \ReflectionProperty,
      *          mapName: ?string,
      *          toIterable: ?ToIterable,
-     *          typeName: ?string,
+     *          typeName: ?class-string,
      *          allowsNull: bool
      *    }>,
      *    lookup: array<string, string>
@@ -167,19 +194,15 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
             $mapAttribute = $property->getAttributes(MapName::class);
             $mapName = $mapAttribute ? $mapAttribute[0]->newInstance()->name : null;
 
-            $toIterableAttr = $property->getAttributes(ToIterable::class);
-            $toIterable = $toIterableAttr ? $toIterableAttr[0]->newInstance() : null;
-
-            $type = $property->getType();
-            $typeName = $type && !$type->isBuiltin() ? $type->getName() : null;
-            $allowsNull = !$type || $type->allowsNull();
+            $toIterable = self::metadataIterableAttribute($class, $property);
+            $type = self::metadataType($class, $property);
 
             $properties[$name] = [
                 'reflection' => $property,
                 'mapName' => $mapName,
                 'toIterable' => $toIterable,
-                'typeName' => $typeName,
-                'allowsNull' => $allowsNull,
+                'typeName' => $type['typeName'],
+                'allowsNull' => $type['allowsNull'],
             ];
 
             $aliases = [
@@ -195,7 +218,19 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
             }
 
             foreach (array_unique($aliases) as $alias) {
-                $lookup[strtolower($alias)] = $name;
+                $normalizedAlias = strtolower($alias);
+
+                if (isset($lookup[$normalizedAlias]) && $lookup[$normalizedAlias] !== $name) {
+                    throw new \LogicException(sprintf(
+                        'Alias "%s" is ambiguous in %s: properties $%s and $%s resolve to the same key.',
+                        $alias,
+                        $class,
+                        $lookup[$normalizedAlias],
+                        $name,
+                    ));
+                }
+
+                $lookup[$normalizedAlias] = $name;
             }
         }
 
@@ -203,6 +238,94 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
             'properties' => $properties,
             'lookup' => $lookup,
         ];
+    }
+
+    /**
+     * @param string $class
+     * @param \ReflectionProperty $property
+     *
+     * @return array{typeName: ?class-string, allowsNull: bool}
+     */
+    private static function metadataType(string $class, \ReflectionProperty $property): array
+    {
+        $type = $property->getType();
+        if ($type === null) {
+            return [
+                'typeName' => null,
+                'allowsNull' => true,
+            ];
+        }
+        if ($type instanceof \ReflectionNamedType) {
+            return [
+                'typeName' => !$type->isBuiltin() ? $type->getName() : null,
+                'allowsNull' => $type->allowsNull(),
+            ];
+        }
+        if ($type instanceof \ReflectionIntersectionType) {
+            throw new \LogicException(sprintf(
+                'Property %s::$%s uses an unsupported intersection type.',
+                $class,
+                $property->getName(),
+            ));
+        }
+
+        $classTypes = [];
+        $hasBuiltinAlternative = false;
+
+        foreach ($type->getTypes() as $unionType) {
+            if (!$unionType instanceof \ReflectionNamedType || $unionType->getName() === 'null') {
+                continue;
+            }
+            if ($unionType->isBuiltin()) {
+                $hasBuiltinAlternative = true;
+
+                continue;
+            }
+
+            $classTypes[] = $unionType->getName();
+        }
+
+        if (($classTypes !== [] && $hasBuiltinAlternative) || count($classTypes) > 1) {
+            throw new \LogicException(sprintf(
+                'Property %s::$%s uses an unsupported union type. Use a single DTO class type, a nullable DTO class type, or builtin-only union types.',
+                $class,
+                $property->getName(),
+            ));
+        }
+
+        return [
+            'typeName' => $classTypes[0] ?? null,
+            'allowsNull' => $type->allowsNull(),
+        ];
+    }
+
+    private static function metadataIterableAttribute(string $class, \ReflectionProperty $property): ?ToIterable
+    {
+        $attributes = $property->getAttributes(ToIterable::class);
+        if (!$attributes) {
+            return null;
+        }
+
+        $attribute = $attributes[0]->newInstance();
+
+        if (!class_exists($attribute->type) && !interface_exists($attribute->type)) {
+            throw new \LogicException(sprintf(
+                'Property %s::$%s has invalid ToIterable item type "%s".',
+                $class,
+                $property->getName(),
+                $attribute->type,
+            ));
+        }
+        if ($attribute->castType !== null && !class_exists($attribute->castType)) {
+            throw new \LogicException(sprintf(
+                'Property %s::$%s has invalid ToIterable cast type "%s".',
+                $class,
+                $property->getName(),
+                $attribute->castType,
+            ));
+        }
+
+        return $attribute;
     }
 
     /**
