@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Pepperfm\Ssd\Tests\Fixtures\DataDto;
 use Pepperfm\Ssd\Tests\Fixtures\LinksDto;
 use Pepperfm\Ssd\Tests\Fixtures\MetaDto;
@@ -52,12 +54,12 @@ test('object creation 123123', function ($testResponse) {
     ];
 
     return [
-        'object of std class' => fn () => literal(
+        'object of std class' => fn() => literal(
             data: $testResponse['data'],
             links: $testResponse['links'],
             meta: $testResponse['meta'],
         ),
-        'array' => fn () => [
+        'array' => fn() => [
             'data' => $testResponse['data'],
             'links' => $testResponse['links'],
             'meta' => $testResponse['meta'],
@@ -116,12 +118,12 @@ test('object creation unwrapped', function ($testResponse) {
     ];
 
     return [
-        'object of std class' => fn () => literal(
+        'object of std class' => fn() => literal(
             data: $testResponse['data'],
             links: $testResponse['links'],
             meta: $testResponse['meta'],
         ),
-        'array' => fn () => [
+        'array' => fn() => [
             'data' => $testResponse['data'],
             'links' => $testResponse['links'],
             'meta' => $testResponse['meta'],

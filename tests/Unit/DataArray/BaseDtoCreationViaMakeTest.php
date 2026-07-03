@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Illuminate\Database\Eloquent\Collection;
 use Pepperfm\Ssd\Tests\Fixtures\DataDto;
 use Pepperfm\Ssd\Tests\Fixtures\LinksDto;
@@ -53,12 +55,12 @@ test('object creation', function ($testResponse) {
     ];
 
     return [
-        'object of std class' => fn () => literal(
+        'object of std class' => fn() => literal(
             data: $testResponse['data'],
             links: $testResponse['links'],
             meta: $testResponse['meta'],
         ),
-        'array' => fn () => [
+        'array' => fn() => [
             'data' => $testResponse['data'],
             'links' => $testResponse['links'],
             'meta' => $testResponse['meta'],
@@ -116,12 +118,12 @@ test('object creation unwrapped', function ($testResponse) {
     ];
 
     return [
-        'object of std class' => fn () => literal(
+        'object of std class' => fn() => literal(
             data: $testResponse['data'],
             links: $testResponse['links'],
             meta: $testResponse['meta'],
         ),
-        'array' => fn () => [
+        'array' => fn() => [
             'data' => $testResponse['data'],
             'links' => $testResponse['links'],
             'meta' => $testResponse['meta'],

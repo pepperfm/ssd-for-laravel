@@ -36,7 +36,7 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
         foreach ($payload as $key => $value) {
             $resolved = self::resolvePropertyName($key, $metadata['lookup']);
 
-            if ($resolved === null || ! isset($metadata['properties'][$resolved])) {
+            if ($resolved === null || !isset($metadata['properties'][$resolved])) {
                 continue;
             }
 
@@ -44,12 +44,9 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
         }
     }
 
-    public static function make(...$params): static
-    {
-        return new static(...$params);
-    }
-
     /**
+     * @param string $name
+     *
      * @return mixed
      */
     public function __get(string $name)
@@ -60,8 +57,8 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
         if ($propertyName !== null && property_exists($this, $propertyName)) {
             $reflection = $metadata['properties'][$propertyName]['reflection'];
 
-            if (! $reflection->isInitialized($this)) {
-                return null;
+            if (!$reflection->isInitialized($this)) {
+                return;
             }
 
             return $this->$propertyName;
@@ -70,9 +67,16 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
         throw new \OutOfBoundsException("Property $name does not exist in ".static::class);
     }
 
+    public static function make(...$params): static
+    {
+        return new static(...$params);
+    }
+
     /**
      * @template TKey of int
      * @template TValue
+     *
+     * @param array|Arrayable $params
      *
      * @return Collection<TKey, TValue>
      */
@@ -94,7 +98,7 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
         foreach ($metadata['properties'] as $name => $info) {
             $reflection = $info['reflection'];
 
-            if (! $reflection->isInitialized($this)) {
+            if (!$reflection->isInitialized($this)) {
                 continue;
             }
 
@@ -167,8 +171,8 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
             $toIterable = $toIterableAttr ? $toIterableAttr[0]->newInstance() : null;
 
             $type = $property->getType();
-            $typeName = $type && ! $type->isBuiltin() ? $type->getName() : null;
-            $allowsNull = ! $type || $type->allowsNull();
+            $typeName = $type && !$type->isBuiltin() ? $type->getName() : null;
+            $allowsNull = !$type || $type->allowsNull();
 
             $properties[$name] = [
                 'reflection' => $property,
@@ -202,8 +206,9 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
     }
 
     /**
-     * @param  array<int, mixed>  $params
-     * @return array<string|int, mixed>
+     * @param array<int, mixed> $params
+     *
+     * @return array<int|string, mixed>
      */
     private function normalizeParams(array $params): array
     {
@@ -232,7 +237,7 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
     {
         $candidates = [strtolower((string) $key)];
 
-        if (! is_int($key)) {
+        if (!is_int($key)) {
             $candidates[] = strtolower(str((string) $key)->camel()->value());
             $candidates[] = strtolower(str((string) $key)->snake()->value());
         }
@@ -254,10 +259,12 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
      *     typeName: ?string,
      *     allowsNull: bool
      * } $meta
+     * @param string $propertyName
+     * @param mixed $value
      */
     private function assignValue(string $propertyName, mixed $value, array $meta): void
     {
-        if (! property_exists($this, $propertyName)) {
+        if (!property_exists($this, $propertyName)) {
             return;
         }
 
@@ -277,7 +284,6 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
         $typeName = $meta['typeName'];
 
         if ($toIterable && ($items = $this->toIterableArray($value)) !== null) {
-
             $converted = array_map(function ($item) use ($toIterable) {
                 return $this->convertIterableItem($item, $toIterable);
             }, $items);

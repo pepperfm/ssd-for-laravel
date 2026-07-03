@@ -9,5 +9,6 @@ class MapName
 {
     public function __construct(
         public string $name,
-    ) {}
+    ) {
+    }
 }
