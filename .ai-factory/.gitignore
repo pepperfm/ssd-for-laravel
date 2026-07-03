@@ -1,0 +1,6 @@
+*
+!.gitignore
+!rules
+!ARCHITECTURE.md
+!DESCRIPTION.md
+!config.yaml

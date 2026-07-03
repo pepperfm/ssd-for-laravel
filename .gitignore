@@ -3,3 +3,7 @@ vendor
 .idea
 .vscode
 .fleet
+
+.codex
+.agents
+.ai-factory.json
