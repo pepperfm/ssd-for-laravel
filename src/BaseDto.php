@@ -64,7 +64,7 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
             return $this->$propertyName;
         }
 
-        throw new \OutOfBoundsException("Property $name does not exist in ".static::class);
+        throw new \OutOfBoundsException("Property $name does not exist in " . static::class);
     }
 
     public static function make(...$params): static
@@ -113,7 +113,7 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
 
             $key = $info['mapName'] ?? str($name)
                 ->camel()
-                ->replaceMatches(self::REGEX_NUMERIC, '\\1_\\2')
+                ->replaceMatches(self::REGEX_NUMERIC, '\1_\2')
                 ->value();
 
             $result[$key] = $value;
@@ -284,9 +284,7 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
         $typeName = $meta['typeName'];
 
         if ($toIterable && ($items = $this->toIterableArray($value)) !== null) {
-            $converted = array_map(function ($item) use ($toIterable) {
-                return $this->convertIterableItem($item, $toIterable);
-            }, $items);
+            $converted = array_map(fn($item) => $this->convertIterableItem($item, $toIterable), $items);
 
             if ($toIterable->castType) {
                 $this->$propertyName = new $toIterable->castType($converted);
