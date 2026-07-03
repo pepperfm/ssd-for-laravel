@@ -1,147 +1,222 @@
 # Simple Slim DTO
 
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/pepperfm/ssd-for-laravel.svg?style=flat-square)](https://packagist.org/packages/pepperfm/ssd-for-laravel)
-[![Total Downloads](https://img.shields.io/packagist/dt/pepperfm/ssd-for-laravel.svg?style=flat-square)](https://packagist.org/packages/pepperfm/ssd-for-laravel)
+[![Total Downloads on Packagist](https://img.shields.io/packagist/dt/pepperfm/ssd-for-laravel.svg?style=flat-square)](https://packagist.org/packages/pepperfm/ssd-for-laravel)
 ![GitHub Actions](https://github.com/pepperfm/ssd-for-laravel/actions/workflows/main.yml/badge.svg)
 
-Easily describe your data with minimal boilerplate.
-No magic, no transformations — just pure, readable schema.
+Simple Slim DTO helps you describe small DTO classes for Laravel responses, array payloads, and typed data wrappers.
 
-Typehint your data in camelCase.
-No hidden transformations or data mutations.
-Clean, readable, and intuitive code.
-Just a simple class to map your data, following the KISS💋 principle.
+The package maps array-like input into public typed properties, supports snake_case and camelCase keys,
+casts nested DTOs, converts iterable items, and serializes DTOs back to arrays or JSON.
 
 > [!TIP]
 > <a href="https://docs.pepperfm.com/simple-slim-dto" target="_blank">Full Package Description</a>
 
+## Requirements
+
+- PHP `^8.4`
+- `illuminate/support` `^13.0`
+
 ## Installation
+
 ```bash
-composer r pepperfm/ssd-for-laravel
+composer require pepperfm/ssd-for-laravel
 ```
 
-## Usage
+## Basic Usage
 
-Extends your class from BaseDto and define your data
+Extend `BaseDto` and describe the payload with public typed properties.
+
 ```php
+use Pepperfm\Ssd\BaseDto;
+
 class ResponseWrapperDto extends BaseDto
 {
     public array $data;
 
-    public array $links;
+    public LinksDto $links;
 
-    public array $metaData;
+    public MetaDto $meta;
 }
 ```
 
-### Base case
-You can create the object like this:
+Create DTOs from arrays, objects, `Arrayable`, `Traversable`, or named arguments.
+
 ```php
-ResponseWrapperDto::make([
+$dto = ResponseWrapperDto::make([
     'data' => $response['data'],
     'links' => $response['links'],
-    'meta_data' => $response['meta'],
-])
+    'meta' => $response['meta'],
+]);
 ```
+
+```php
+$dto = new ResponseWrapperDto(
+    data: $response['data'],
+    links: $response['links'],
+    meta: $response['meta'],
+);
+```
+
+Nested DTO properties are cast automatically.
+
+```php
+use Pepperfm\Ssd\BaseDto;
+
+class LinksDto extends BaseDto
+{
+    public ?string $first = null;
+
+    public ?string $last = null;
+
+    public ?string $prev = null;
+
+    public ?string $next = null;
+}
+
+class MetaDto extends BaseDto
+{
+    public int $currentPage;
+
+    public int $total;
+}
+```
+
+## Iterable Casting
+
+Use `ToIterable` when a property contains a list of items.
+
+The first argument is the collection type. Use `ToIterable::ARRAY` for a native array.
+The second argument is optional and defines the item type.
+
 ```php
 use Pepperfm\Ssd\Attributes\ToIterable;
+use Pepperfm\Ssd\BaseDto;
+
+class ResponseDataDto extends BaseDto
+{
+    public string $id;
+
+    public string $name;
+}
 
 class ResponseWrapperDto extends BaseDto
 {
     #[ToIterable(ToIterable::ARRAY, ResponseDataDto::class)]
-    public array $data;
-
-    public array $links;
-
-    public array $metaData;
+    public array $data = [];
 }
 ```
-Output:
-```php
-/**
- * @var array<array-key, ResponseDataDto> $data 
- */
-$data = $dto->data;
-```
-
-### Extended cases
-```php
-ResponseWrapperDto::make(literal(
-    data: $response['data'],
-    links: $response['links'],
-    meta: $response['meta'],
-))
-```
-```php
-new ResponseWrapperDto(
-    data: $response['data'],
-    links: $response['links'],
-    meta: $response['meta'],
-)
-```
-```php
-ResponseWrapperDto::make([
-    'data' => $response['data'],
-    'links' => $response['links'],
-    'meta' => $response['meta'],
-])
-```
-```php
-new ResponseWrapperDto([
-    'data' => $response['data'],
-    'links' => $response['links'],
-    'meta' => $response['meta'],
-])
-```
----
-> [!WARNING]
-> Only for collections (non-native array)
 
 ```php
+/** @var array<array-key, ResponseDataDto> $items */
+$items = $dto->data;
+```
+
+For Laravel collections, pass the collection class as the first argument.
+
+```php
+use Illuminate\Support\Collection;
 use Pepperfm\Ssd\Attributes\ToIterable;
+use Pepperfm\Ssd\BaseDto;
 
 class ResponseWrapperDto extends BaseDto
 {
-    #[ToIterable(\Illuminate\Database\Eloquent\Collection::class, ResponseDataDto::class)]
-    public \Illuminate\Support\Collection $data;
-
-    public array $links;
-
-    public array $metaData;
+    #[ToIterable(Collection::class, ResponseDataDto::class)]
+    public Collection $data;
 }
 ```
-Output:
+
 ```php
-/** @var \Illuminate\Database\Eloquent\Collection<array-key, ResponseDataDto> $data */
-$data = $dto->data;
+/** @var Collection<array-key, ResponseDataDto> $items */
+$items = $dto->data;
 ```
 
-> [!NOTE]
-> In this version this package will transform any snake_case variables to camelCase
->
-> I started with this because I like this approach
+If the item type is omitted, iterable items are kept as-is.
 
-### Testing
+```php
+use Pepperfm\Ssd\Attributes\ToIterable;
+use Pepperfm\Ssd\BaseDto;
+
+class TagsDto extends BaseDto
+{
+    #[ToIterable(ToIterable::ARRAY)]
+    public array $tags = [];
+}
+```
+
+The item type may be another `BaseDto` class or any class that can be instantiated from one value.
+
+## Key Mapping
+
+Input keys can be camelCase or snake_case. Output keys are camelCase by default.
+Use `MapName` when the external key must be explicit.
+
+```php
+use Pepperfm\Ssd\Attributes\MapName;
+use Pepperfm\Ssd\BaseDto;
+
+class UserDto extends BaseDto
+{
+    #[MapName('external_name')]
+    public string $displayName;
+}
+```
+
+```php
+$dto = UserDto::make([
+    'external_name' => 'Ada',
+]);
+
+$dto->displayName; // Ada
+$dto->external_name; // Ada
+$dto->toArray(); // ['external_name' => 'Ada']
+```
+
+## Collections and Helpers
+
+Convert many payloads into DTO instances with `collect()`.
+
+```php
+$items = ResponseDataDto::collect($response['data']);
+```
+
+Use `only()` and `except()` on serialized DTO output.
+
+```php
+$dto->only('data', 'meta');
+$dto->except('links');
+```
+
+## Serialization
+
+```php
+$dto->toArray();
+$dto->jsonSerialize();
+json_encode($dto);
+```
+
+## Testing
 
 ```bash
 composer test
+composer lint
 ```
 
-### Changelog
+## Changelog
 
-Please see [CHANGELOG](CHANGELOG.md) for more information what has changed recently.
+Please see [CHANGELOG](CHANGELOG.md) for more information about what has changed recently.
 
 ## Contributing
 
 Please see [CONTRIBUTING](CONTRIBUTING.md) for details.
 
-### Security
+## Security
 
 If you discover any security related issues, please email Damon3453@yandex.ru instead of using the issue tracker.
 
 ## Credits
 
--   [Dmitry Gaponenko](https://pepperfm.com)
+- [Dmitry Gaponenko](https://pepperfm.com)
 
 ## License
 
