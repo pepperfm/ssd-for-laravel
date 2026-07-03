@@ -9,6 +9,6 @@ use Pepperfm\Ssd\BaseDto;
 
 class InvalidIterableItemDto extends BaseDto
 {
-    #[ToIterable('Pepperfm\Ssd\Tests\Fixtures\MissingItemDto')]
+    #[ToIterable(ToIterable::ARRAY, 'Pepperfm\Ssd\Tests\Fixtures\MissingItemDto')]
     public array $items = [];
 }

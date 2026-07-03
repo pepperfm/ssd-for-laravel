@@ -2,15 +2,20 @@
 
 declare(strict_types=1);
 
+use Pepperfm\Ssd\Tests\Fixtures\ArrayObjectIterableDto;
 use Pepperfm\Ssd\Tests\Fixtures\ContractChildDto;
 use Pepperfm\Ssd\Tests\Fixtures\ContractDto;
 use Pepperfm\Ssd\Tests\Fixtures\AliasCollisionDto;
-use Pepperfm\Ssd\Tests\Fixtures\InvalidIterableCastDto;
+use Pepperfm\Ssd\Tests\Fixtures\InvalidIterableCollectionDto;
 use Pepperfm\Ssd\Tests\Fixtures\InvalidIterableItemDto;
+use Pepperfm\Ssd\Tests\Fixtures\IterableValueObject;
+use Pepperfm\Ssd\Tests\Fixtures\LegacyIterableDeclarationDto;
 use Pepperfm\Ssd\Tests\Fixtures\MagicSetterDto;
 use Pepperfm\Ssd\Tests\Fixtures\NullableUnionDto;
+use Pepperfm\Ssd\Tests\Fixtures\RawIterableDto;
 use Pepperfm\Ssd\Tests\Fixtures\ScalarUnionDto;
 use Pepperfm\Ssd\Tests\Fixtures\UnsupportedUnionDto;
+use Pepperfm\Ssd\Tests\Fixtures\ValueObjectIterableDto;
 
 test('it maps aliases and serializes nested dto values', function (): void {
     $dto = ContractDto::make([
@@ -146,6 +151,39 @@ test('it collects traversable inputs into dto instances', function (): void {
         ->and($collection->get('second')->value)->toBe('two');
 });
 
+test('it casts iterable values into the configured collection type', function (): void {
+    $dto = ArrayObjectIterableDto::make(items: [
+        ['value' => 'first'],
+        ['value' => 'second'],
+    ]);
+
+    expect($dto->items)->toBeInstanceOf(ArrayObject::class)
+        ->and($dto->items[0])->toBeInstanceOf(ContractChildDto::class)
+        ->and($dto->items[0]->value)->toBe('first')
+        ->and($dto->items[1])->toBeInstanceOf(ContractChildDto::class)
+        ->and($dto->items[1]->value)->toBe('second');
+});
+
+test('it keeps iterable items raw when no item type is configured', function (): void {
+    $dto = RawIterableDto::make(items: [
+        ['value' => 'first'],
+        ['value' => 'second'],
+    ]);
+
+    expect($dto->items)->toBeArray()
+        ->and($dto->items[0])->toBe(['value' => 'first'])
+        ->and($dto->items[1])->toBe(['value' => 'second']);
+});
+
+test('it casts iterable items into non dto value objects', function (): void {
+    $dto = ValueObjectIterableDto::make(items: ['first', 'second']);
+
+    expect($dto->items[0])->toBeInstanceOf(IterableValueObject::class)
+        ->and($dto->items[0]->value)->toBe('first')
+        ->and($dto->items[1])->toBeInstanceOf(IterableValueObject::class)
+        ->and($dto->items[1]->value)->toBe('second');
+});
+
 test('it supports builtin unions and nullable dto unions', function (): void {
     $scalar = ScalarUnionDto::make(value: 42);
     $nullable = NullableUnionDto::make(child: ['value' => 'nested']);
@@ -169,8 +207,10 @@ test('it rejects ambiguous aliases', function (): void {
 test('it rejects invalid iterable attribute configuration', function (): void {
     expect(fn() => InvalidIterableItemDto::make(items: []))
         ->toThrow(LogicException::class, 'invalid ToIterable item type')
-        ->and(fn() => InvalidIterableCastDto::make(items: []))
-        ->toThrow(LogicException::class, 'invalid ToIterable cast type');
+        ->and(fn() => InvalidIterableCollectionDto::make(items: []))
+        ->toThrow(LogicException::class, 'invalid ToIterable collection type')
+        ->and(fn() => LegacyIterableDeclarationDto::make(items: []))
+        ->toThrow(LogicException::class, 'unsupported ToIterable collection type');
 });
 
 test('it throws when a magic property cannot be resolved', function (): void {

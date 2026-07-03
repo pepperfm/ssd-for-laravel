@@ -10,7 +10,7 @@ use Pepperfm\Ssd\BaseDto;
 
 class ResponseWrapperWithDataCollectionDto extends BaseDto
 {
-    #[ToIterable(DataDto::class, \Illuminate\Database\Eloquent\Collection::class)]
+    #[ToIterable(\Illuminate\Database\Eloquent\Collection::class, DataDto::class)]
     public Collection $data;
 
     public LinksDto $links;

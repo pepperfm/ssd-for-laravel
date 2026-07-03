@@ -7,8 +7,8 @@ namespace Pepperfm\Ssd\Tests\Fixtures;
 use Pepperfm\Ssd\Attributes\ToIterable;
 use Pepperfm\Ssd\BaseDto;
 
-class InvalidIterableCastDto extends BaseDto
+class ValueObjectIterableDto extends BaseDto
 {
-    #[ToIterable(ContractChildDto::class, 'Pepperfm\Ssd\Tests\Fixtures\MissingCollection')]
+    #[ToIterable(ToIterable::ARRAY, IterableValueObject::class)]
     public array $items = [];
 }

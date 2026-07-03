@@ -9,7 +9,7 @@ use Pepperfm\Ssd\BaseDto;
 
 class ResponseWrapperWithDataArrayDto extends BaseDto
 {
-    #[ToIterable(DataDto::class)]
+    #[ToIterable(ToIterable::ARRAY, DataDto::class)]
     public array $data;
 
     public LinksDto $links;

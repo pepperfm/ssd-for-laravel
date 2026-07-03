@@ -44,11 +44,11 @@ ResponseWrapperDto::make([
 ])
 ```
 ```php
-use Pepperfm\DonationAlerts\Attributes\ToIterable;
+use Pepperfm\Ssd\Attributes\ToIterable;
 
 class ResponseWrapperDto extends BaseDto
 {
-    #[ToIterable(ResponseDataDto::class)]
+    #[ToIterable(ToIterable::ARRAY, ResponseDataDto::class)]
     public array $data;
 
     public array $links;
@@ -98,11 +98,11 @@ new ResponseWrapperDto([
 > Only for collections (non-native array)
 
 ```php
-use Pepperfm\DonationAlerts\Attributes\ToIterable;
+use Pepperfm\Ssd\Attributes\ToIterable;
 
 class ResponseWrapperDto extends BaseDto
 {
-    #[ToIterable(ResponseDataDto::class, \Illuminate\Database\Eloquent\Collection::class)]
+    #[ToIterable(\Illuminate\Database\Eloquent\Collection::class, ResponseDataDto::class)]
     public \Illuminate\Support\Collection $data;
 
     public array $links;

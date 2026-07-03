@@ -14,6 +14,6 @@ class MagicSetterDto extends BaseDto
     public ContractChildDto $child;
 
     #[MapName('item_payloads')]
-    #[ToIterable(ContractChildDto::class)]
+    #[ToIterable(ToIterable::ARRAY, ContractChildDto::class)]
     public array $items = [];
 }

@@ -19,6 +19,6 @@ class ContractDto extends BaseDto
 
     public ContractChildDto $child;
 
-    #[ToIterable(ContractChildDto::class)]
+    #[ToIterable(ToIterable::ARRAY, ContractChildDto::class)]
     public array $items = [];
 }

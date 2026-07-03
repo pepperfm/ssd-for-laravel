@@ -7,9 +7,11 @@ namespace Pepperfm\Ssd\Attributes;
 #[\Attribute(\Attribute::TARGET_PROPERTY)]
 class ToIterable
 {
+    public const string ARRAY = 'array';
+
     public function __construct(
-        public string $type,
-        public ?string $castType = null,
+        public string $collectionType,
+        public ?string $itemType = null,
     ) {
     }
 }
