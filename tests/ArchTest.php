@@ -10,4 +10,4 @@ arch('debug')
 test('base dto')
     ->expect(BaseDto::class)->toBeAbstract()
     ->and(BaseDto::class)->toImplement(Arrayable::class)
-    ->and(BaseDto::class)->toImplement(\JsonSerializable::class);
+    ->and(BaseDto::class)->toImplement(JsonSerializable::class);

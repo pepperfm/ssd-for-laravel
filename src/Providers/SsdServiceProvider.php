@@ -24,7 +24,7 @@ class SsdServiceProvider extends ServiceProvider
 
         if ($this->app->runningInConsole()) {
             $this->publishes([
-                __DIR__ . '/../../config/config.php' => config_path('ssd.php'),
+                __DIR__.'/../../config/config.php' => config_path('ssd.php'),
             ], 'config');
 
             // Publishing the views.
@@ -53,7 +53,7 @@ class SsdServiceProvider extends ServiceProvider
     public function register(): void
     {
         // Automatically apply the package configuration
-        $this->mergeConfigFrom(__DIR__ . '/../../config/config.php', 'ssd');
+        $this->mergeConfigFrom(__DIR__.'/../../config/config.php', 'ssd');
 
         // Register the main class to use with the facade
         $this->app->singleton(BaseDto::class);

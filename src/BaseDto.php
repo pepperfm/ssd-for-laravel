@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace Pepperfm\Ssd;
 
-use Illuminate\Support\Arr;
 use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
-use Pepperfm\Ssd\Attributes\{MapName, ToIterable};
+use Pepperfm\Ssd\Attributes\MapName;
+use Pepperfm\Ssd\Attributes\ToIterable;
 
-abstract class BaseDto implements Arrayable, \JsonSerializable
+abstract class BaseDto implements \JsonSerializable, Arrayable
 {
     private const REGEX_NUMERIC = '/([^\d])(\d++)/';
 
@@ -35,7 +36,7 @@ abstract class BaseDto implements Arrayable, \JsonSerializable
         foreach ($payload as $key => $value) {
             $resolved = self::resolvePropertyName($key, $metadata['lookup']);
 
-            if ($resolved === null || !isset($metadata['properties'][$resolved])) {
+            if ($resolved === null || ! isset($metadata['properties'][$resolved])) {
                 continue;
             }
 
@@ -49,8 +50,6 @@ abstract class BaseDto implements Arrayable, \JsonSerializable
     }
 
     /**
-     * @param string $name
-     *
      * @return mixed
      */
     public function __get(string $name)
@@ -61,19 +60,17 @@ abstract class BaseDto implements Arrayable, \JsonSerializable
         if ($propertyName !== null && property_exists($this, $propertyName)) {
             $reflection = $metadata['properties'][$propertyName]['reflection'];
 
-            if (!$reflection->isInitialized($this)) {
+            if (! $reflection->isInitialized($this)) {
                 return null;
             }
 
             return $this->$propertyName;
         }
 
-        throw new \OutOfBoundsException("Property $name does not exist in " . static::class);
+        throw new \OutOfBoundsException("Property $name does not exist in ".static::class);
     }
 
     /**
-     * @param array|Arrayable $params
-     *
      * @template TKey of int
      * @template TValue
      *
@@ -89,9 +86,6 @@ abstract class BaseDto implements Arrayable, \JsonSerializable
         return $collection;
     }
 
-    /**
-     * @return array
-     */
     public function toArray(): array
     {
         $metadata = static::metadata();
@@ -100,7 +94,7 @@ abstract class BaseDto implements Arrayable, \JsonSerializable
         foreach ($metadata['properties'] as $name => $info) {
             $reflection = $info['reflection'];
 
-            if (!$reflection->isInitialized($this)) {
+            if (! $reflection->isInitialized($this)) {
                 continue;
             }
 
@@ -173,8 +167,8 @@ abstract class BaseDto implements Arrayable, \JsonSerializable
             $toIterable = $toIterableAttr ? $toIterableAttr[0]->newInstance() : null;
 
             $type = $property->getType();
-            $typeName = $type && !$type->isBuiltin() ? $type->getName() : null;
-            $allowsNull = !$type || $type->allowsNull();
+            $typeName = $type && ! $type->isBuiltin() ? $type->getName() : null;
+            $allowsNull = ! $type || $type->allowsNull();
 
             $properties[$name] = [
                 'reflection' => $property,
@@ -208,8 +202,7 @@ abstract class BaseDto implements Arrayable, \JsonSerializable
     }
 
     /**
-     * @param array<int, mixed> $params
-     *
+     * @param  array<int, mixed>  $params
      * @return array<string|int, mixed>
      */
     private function normalizeParams(array $params): array
@@ -239,7 +232,7 @@ abstract class BaseDto implements Arrayable, \JsonSerializable
     {
         $candidates = [strtolower((string) $key)];
 
-        if (!is_int($key)) {
+        if (! is_int($key)) {
             $candidates[] = strtolower(str((string) $key)->camel()->value());
             $candidates[] = strtolower(str((string) $key)->snake()->value());
         }
@@ -264,7 +257,7 @@ abstract class BaseDto implements Arrayable, \JsonSerializable
      */
     private function assignValue(string $propertyName, mixed $value, array $meta): void
     {
-        if (!property_exists($this, $propertyName)) {
+        if (! property_exists($this, $propertyName)) {
             return;
         }
 
@@ -366,10 +359,12 @@ abstract class BaseDto implements Arrayable, \JsonSerializable
         foreach ($value as $key => $item) {
             if ($item instanceof self) {
                 $value[$key] = $item->toArray();
+
                 continue;
             }
             if ($item instanceof Arrayable) {
                 $value[$key] = $item->toArray();
+
                 continue;
             }
             if (is_array($item)) {

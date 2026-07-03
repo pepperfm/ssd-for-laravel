@@ -16,7 +16,7 @@ class DataDto extends BaseDto
 
     public string $message = 'Hello!';
 
-    public int $amount= 500;
+    public int $amount = 500;
 
     public string $currency = 'RUB';
 

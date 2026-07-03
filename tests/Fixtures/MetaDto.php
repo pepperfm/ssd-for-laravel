@@ -14,7 +14,7 @@ class MetaDto extends BaseDto
 
     public int $lastPage;
 
-    /** @var array{array{array-key, url: string, label: string, active: bool}} $links */
+    /** @var array{array{array-key, url: string, label: string, active: bool}} */
     public array $links;
 
     public string $path;

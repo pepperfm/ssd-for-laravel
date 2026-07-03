@@ -10,6 +10,5 @@ class ToIterable
     public function __construct(
         public string $type,
         public ?string $castType = null,
-    ) {
-    }
+    ) {}
 }
