@@ -224,6 +224,7 @@ $finder = Finder::create()
     ->in([
         __DIR__ . '/src',
         __DIR__ . '/config',
+        __DIR__ . '/tests',
     ])
     ->append([
         __FILE__,
@@ -231,17 +232,14 @@ $finder = Finder::create()
     ->name('*.php')
     ->notName([
         '*.blade.php', '*.vue', '*.js', '*.css',
-        '*Provider.php', '*Kernel.php', '*Handler.php',
-        '*User.php', 'Middleware/*.php', '*Test.php',
+        '*Kernel.php', '*Handler.php',
     ])
-    ->notPath(['Middleware', 'Commands'])
     ->ignoreDotFiles(true)
     ->ignoreVCS(true);
 
-return (new Config())
+return new Config()
     ->setParallelConfig(PhpCsFixer\Runner\Parallel\ParallelConfigFactory::detect())
     ->setRiskyAllowed(true)
-    ->setUsingCache(true)
-    ->setCacheFile(__DIR__ . '/storage/.php_cs')
+    ->setUsingCache(false)
     ->setFinder($finder)
     ->setRules($rules);

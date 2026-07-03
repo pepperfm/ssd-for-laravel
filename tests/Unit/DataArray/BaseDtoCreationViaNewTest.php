@@ -7,7 +7,7 @@ use Pepperfm\Ssd\Tests\Fixtures\LinksDto;
 use Pepperfm\Ssd\Tests\Fixtures\MetaDto;
 use Pepperfm\Ssd\Tests\Fixtures\ResponseWrapperWithDataArrayDto;
 
-test('object creation 123123', function ($testResponse) {
+test('object creation', function ($testResponse): void {
     $data = new ResponseWrapperWithDataArrayDto($testResponse);
     expect($data)->toBeInstanceOf(ResponseWrapperWithDataArrayDto::class)
         ->and($data->data)->toBeArray()
@@ -67,7 +67,7 @@ test('object creation 123123', function ($testResponse) {
     ];
 });
 
-test('object creation unwrapped', function ($testResponse) {
+test('object creation unwrapped', function ($testResponse): void {
     $data = new ResponseWrapperWithDataArrayDto(
         data: data_get($testResponse, 'data'),
         links: data_get($testResponse, 'links'),

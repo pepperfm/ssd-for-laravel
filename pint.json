@@ -2,13 +2,7 @@
     "preset": "laravel",
     "exclude": [
         "vendor",
-        "node_modules",
-        "app/Providers",
-        "app/Console",
-        "packages"
-    ],
-    "notPath": [
-        "app/Models/User.php"
+        "node_modules"
     ],
     "rules": {
         "simplified_null_return": true,

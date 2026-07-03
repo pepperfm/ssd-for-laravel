@@ -13,16 +13,10 @@ jobs:
             fail-fast: true
             matrix:
                 os: [ubuntu-latest]
-                php: [8.2, 8.3]
-                laravel: [10.*, 11.*]
+                php: [8.4, 8.5]
                 stability: [prefer-stable]
-                include:
-                    - laravel: 10.*
-                      testbench: ^8.31
-                    - laravel: 11.*
-                      testbench: 9.*
 
-        name: P${{ matrix.php }} - L${{ matrix.laravel }} - ${{ matrix.stability }} - ${{ matrix.os }}
+        name: P${{ matrix.php }} - Laravel 13 - ${{ matrix.stability }} - ${{ matrix.os }}
 
         steps:
             - name: Checkout code
@@ -41,7 +35,10 @@ jobs:
                   echo "::add-matcher::${{ runner.tool_cache }}/phpunit.json"
             - name: Install dependencies
               run: |
-                  composer i --no-interaction
-                  composer update --${{ matrix.stability }} --prefer-dist --no-interaction
+                  composer update --${{ matrix.stability }} --prefer-dist --no-interaction --no-progress
+            - name: Validate package
+              run: composer validate --strict --no-check-publish
+            - name: Check style
+              run: composer lint
             - name: Execute tests
-              run: vendor/bin/pest
+              run: composer test

@@ -12,7 +12,7 @@ use Pepperfm\Ssd\Attributes\ToIterable;
 
 abstract class BaseDto implements \JsonSerializable, Arrayable
 {
-    private const REGEX_NUMERIC = '/([^\d])(\d++)/';
+    private const string REGEX_NUMERIC = '/(\D)(\d++)/';
 
     /**
      * @var array<class-string, array{
@@ -129,12 +129,12 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
 
     final public function except(...$keys): array
     {
-        return Arr::except($this->toArray(), ...$keys);
+        return Arr::except($this->toArray(), count($keys) === 1 ? $keys[0] : $keys);
     }
 
     final public function only(...$keys): array
     {
-        return Arr::only($this->toArray(), ...$keys);
+        return Arr::only($this->toArray(), count($keys) === 1 ? $keys[0] : $keys);
     }
 
     /**
@@ -212,17 +212,15 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
      */
     private function normalizeParams(array $params): array
     {
-        if (count($params) === 1) {
+        if (array_key_exists(0, $params) && count($params) === 1) {
             $value = $params[0];
 
             if ($value instanceof Arrayable) {
                 return $value->toArray();
             }
-
             if ($value instanceof \Traversable) {
                 return iterator_to_array($value);
             }
-
             if (is_array($value)) {
                 return $value;
             }
@@ -267,7 +265,6 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
         if (!property_exists($this, $propertyName)) {
             return;
         }
-
         if ($value === null) {
             if ($meta['allowsNull']) {
                 $this->$propertyName = null;
@@ -275,7 +272,6 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
 
             return;
         }
-
         if ($value instanceof Arrayable) {
             $value = $value->toArray();
         }
@@ -308,13 +304,11 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
 
                 return;
             }
-
             if ($value instanceof $typeName) {
                 $this->$propertyName = $value;
 
                 return;
             }
-
             if (
                 is_a($typeName, \ArrayAccess::class, true) &&
                 ($items = $this->toIterableArray($value)) !== null
@@ -335,7 +329,6 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
         if ($value instanceof $class) {
             return $value;
         }
-
         if (is_a($class, self::class, true)) {
             return $class::make($value);
         }
