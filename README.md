@@ -15,7 +15,6 @@ casts nested DTOs, converts iterable items, and serializes DTOs back to arrays o
 ## Requirements
 
 - PHP `^8.4`
-- Laravel application
 
 ## Installation
 
