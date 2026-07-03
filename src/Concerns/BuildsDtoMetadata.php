@@ -164,7 +164,7 @@ trait BuildsDtoMetadata
         if (!$attributes) {
             return null;
         }
-
+        /** @var \Pepperfm\Ssd\Attributes\ToIterable $attribute */
         $attribute = $attributes[0]->newInstance();
 
         self::assertIterableCollectionType($class, $property, $attribute);
