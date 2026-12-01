@@ -38,6 +38,15 @@ jobs:
                   composer update --${{ matrix.stability }} --prefer-dist --no-interaction --no-progress
             - name: Validate package
               run: composer validate --strict --no-check-publish
+            - name: Install Pun 0.4.7
+              run: |
+                cd "${RUNNER_TEMP}"
+                archive=punphp-x86_64-unknown-linux-musl.tar.gz
+                curl -fsSLo "$archive" "https://github.com/shipfastlabs/pun/releases/download/v0.4.7/$archive"
+                echo "c06e6d9c07dc85a3b011c3d9ce2b09383981b7ed9d7b07c38b04049d7832e9ca *$archive" | sha256sum --check
+                tar -xzf "$archive"
+                echo "${RUNNER_TEMP}/punphp-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
+
             - name: Check style
               run: composer lint
             - name: Execute tests

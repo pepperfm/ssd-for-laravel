@@ -12,7 +12,7 @@
 - **Framework:** Laravel package, совместимость с Laravel 10.20+
 - **Package manager:** Composer
 - **Testing:** Pest 4, PHPUnit, Orchestra Testbench
-- **Code style:** Laravel Pint, php-cs-fixer, StyleCI preset `laravel`
+- **Code style:** Pun via `composer lint` and `composer lint-hard`
 - **Database/ORM:** отсутствуют
 
 ## Структура проекта

@@ -3,7 +3,6 @@ vendor
 .idea
 .vscode
 .fleet
-storage/.php_cs
 
 .codex
 .agents

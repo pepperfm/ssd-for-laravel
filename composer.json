@@ -23,8 +23,6 @@
         "php": "^8.4"
     },
     "require-dev": {
-        "friendsofphp/php-cs-fixer": "^3.59",
-        "laravel/pint": "^1.16",
         "orchestra/testbench": "^11.1",
         "pestphp/pest": "^4.0",
         "pestphp/pest-plugin-laravel": "^4.0",
@@ -44,12 +42,13 @@
         "test": "vendor/bin/pest",
         "test-coverage": "vendor/bin/phpunit --coverage-html coverage",
         "lint": [
-            "@php vendor/bin/pint -v --test",
-            "@php vendor/bin/php-cs-fixer check"
+            "pun format --test",
+            "pun lint"
         ],
         "lint-hard": [
-            "@php vendor/bin/pint -v",
-            "@php vendor/bin/php-cs-fixer fix --diff -v"
+            "pun format",
+            "pun lint --fix",
+            "pun format"
         ]
     },
     "config": {
