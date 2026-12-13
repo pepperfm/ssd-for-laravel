@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Pepperfm\Ssd;
 
+use Illuminate\Contracts\Database\Eloquent\Castable;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Pepperfm\Ssd\Concerns\InteractsWithDtoData;
+use Pepperfm\Ssd\Casts\DtoCast;
 
-abstract class BaseDto implements \JsonSerializable, Arrayable
+abstract class BaseDto implements \JsonSerializable, Arrayable, Castable
 {
     use InteractsWithDtoData;
 
@@ -72,18 +74,31 @@ abstract class BaseDto implements \JsonSerializable, Arrayable
         return $reflection->isInitialized($this) && $this->$propertyName !== null;
     }
 
+    public static function castUsing(array $arguments): DtoCast
+    {
+        if ($arguments !== [] && $arguments !== ['collection']) {
+            throw new \InvalidArgumentException('Unsupported SSD cast arguments. Use the collection option or no arguments.');
+        }
+
+        return new DtoCast(static::class, $arguments === ['collection']);
+    }
+
+    public static function asCollection(): string
+    {
+        return static::class . ':collection';
+    }
+
     public static function make(...$params): static
     {
         return new static(...$params);
     }
 
     /**
-     * @template TKey of int
-     * @template TValue
+     * @template TKey of array-key
      *
-     * @param Arrayable|iterable $params
+     * @param Arrayable|iterable<TKey, mixed> $params
      *
-     * @return Collection<TKey, TValue>
+     * @return Collection<TKey, static>
      */
     public static function collect(Arrayable|iterable $params): Collection
     {

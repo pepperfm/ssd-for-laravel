@@ -186,6 +186,44 @@ $dto->only('data', 'meta');
 $dto->except('links');
 ```
 
+## Eloquent casts
+
+Every DTO extending \`BaseDto\` can be used as an Eloquent cast for a JSON or JSONB column.
+
+\`\`\`php
+protected function casts(): array
+{
+    return [
+        'profile' => ProfileDto::class,
+        'entries' => EntryDto::asCollection(),
+    ];
+}
+\`\`\`
+
+The collection cast can also be declared as \`EntryDto::class . ':collection'\`.
+A single DTO cast accepts an associative array or a matching DTO instance.
+A collection cast accepts an array of DTO payloads or DTO instances, or a Laravel collection of matching DTO instances.
+
+\`\`\`php
+$model->profile = ['display_name' => 'Ada'];
+$model->entries = EntryDto::collect([['value' => 'first']]);
+$model->save();
+
+$model->profile->displayName = 'Grace';
+$model->entries->first()->value = 'updated';
+$model->save();
+\`\`\`
+
+Eloquent caches DTO objects and collections, allowing in-place mutations to be persisted.
+When assigning a collection, use \`EntryDto::collect($payload)\` rather than \`collect($payload)\` so its items are already DTO instances.
+Plain arrays of payloads can be assigned directly. Collection keys are preserved.
+SQL NULL remains null; an empty collection remains empty.
+Invalid JSON or incompatible payload shapes throw exceptions.
+The DTO's existing mapping and serialization rules apply to persisted data, including ignoring unknown keys.
+
+Casts run through Eloquent model attributes; raw query-builder updates and JSON-path updates do not perform DTO hydration.
+For collection casts, annotate model properties as \`Collection<array-key, EntryDto>|null\` where static analysis requires it.
+
 ## Serialization
 
 ```php

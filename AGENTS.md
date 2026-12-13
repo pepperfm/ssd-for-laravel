@@ -13,7 +13,7 @@
 - **Package manager:** Composer
 - **Testing:** Pest 4, PHPUnit, Orchestra Testbench
 - **Code style:** Pun via `composer lint` and `composer lint-hard`
-- **Database/ORM:** отсутствуют
+- **Database/ORM:** Eloquent JSON/JSONB casts; SQLite in integration tests
 
 ## Структура проекта
 
@@ -21,6 +21,7 @@
 .
 ├── src/                       # Код Composer package под namespace Pepperfm\Ssd
 │   ├── BaseDto.php            # Основное поведение DTO
+│   ├── Casts/                # Eloquent DTO casts
 │   ├── Attributes/            # MapName и ToIterable attributes
 │   ├── Facades/               # Laravel facade
 │   └── Providers/             # Laravel service provider

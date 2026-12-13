@@ -17,6 +17,7 @@
 ```text
 src/
 ├── BaseDto.php                         # Ядро mapping, typed property assignment, serialization
+├── Casts/DtoCast.php                  # Eloquent JSON cast adapter
 ├── Attributes/                         # Декларативная настройка DTO fields
 │   ├── MapName.php
 │   └── ToIterable.php
@@ -38,7 +39,7 @@ tests/
 
 ## Правила зависимостей
 
-- Разрешено: `BaseDto` зависит от Laravel contracts/support (`Arrayable`, `Collection`, `Arr`) и собственных attributes.
+- Разрешено: `BaseDto` зависит от Laravel contracts/support (`Arrayable`, `Collection`, `Arr`) и собственных attributes. Контракт Castable делегирует работу с Eloquent в DtoCast.
 - Разрешено: attributes остаются простыми value objects и не зависят от `BaseDto`.
 - Разрешено: provider/facade зависят от Laravel package conventions.
 - Запрещено: core DTO behavior не должен зависеть от tests, fixtures, facade или service provider.
@@ -49,7 +50,7 @@ tests/
 
 - Пользовательские DTO наследуют `Pepperfm\Ssd\BaseDto`.
 - Attributes (`MapName`, `ToIterable`) описывают mapping declaratively; `BaseDto` читает их через reflection metadata.
-- Laravel integration предоставляет package discovery и facade, но не должна менять поведение core mapping.
+- Laravel integration предоставляет package discovery и Eloquent DTO casts, но не должна менять поведение core mapping.
 - Tests проверяют публичное поведение через пользовательские DTO fixtures, а не через приватные методы.
 
 ## Ключевые принципы
