@@ -6,13 +6,16 @@
     colors="true"
     processIsolation="false"
     stopOnFailure="false"
-    xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/10.5/phpunit.xsd"
+    xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/12.5/phpunit.xsd"
     cacheDirectory=".phpunit.cache"
     backupStaticProperties="false"
 >
     <testsuites>
         <testsuite name="Unit">
             <directory suffix="Test.php">./tests/Unit</directory>
+        </testsuite>
+        <testsuite name="Architecture">
+            <directory suffix="ArchTest.php">./tests</directory>
         </testsuite>
     </testsuites>
     <source>

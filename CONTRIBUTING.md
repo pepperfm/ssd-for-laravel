@@ -40,7 +40,7 @@ Before submitting a pull request:
 
 If the project maintainer has any additional requirements, you will find them listed here.
 
-- **[PSR-2 Coding Standard](https://github.com/php-fig/fig-standards/blob/master/accepted/PSR-2-coding-style-guide.md)** - The easiest way to apply the conventions is to install [PHP Code Sniffer](https://pear.php.net/package/PHP_CodeSniffer).
+- **PHP 8.5 and Pun** - Run `composer lint` and use `composer lint-hard` for formatting fixes.
 
 - **Add tests!** - Your patch won't be accepted if it doesn't have tests.
 
@@ -63,3 +63,16 @@ SSD_TEST_PG_SOCKET=/path/to/test/socket SSD_TEST_PG_PORT=55439 php vendor/bin/pe
 ```
 
 The PostgreSQL-specific test verifies that the fixture uses an actual JSONB column. It is intentionally skipped in the SQLite run.
+
+
+## Local quality checks
+
+```bash
+composer test
+composer lint
+composer analyse
+composer validate --strict --no-check-publish
+composer audit
+```
+
+The default Pest suite includes architecture tests. PHPStan analyses package source at level 5. For HTML coverage, enable Xdebug coverage mode (or a compatible coverage driver), then run `XDEBUG_MODE=coverage composer test-coverage`. CI runs PHP 8.5, SQLite, PostgreSQL JSONB, Pun and static analysis; it also installs Xdebug for coverage. Do not claim another PHP or Laravel major is verified without running its tests.

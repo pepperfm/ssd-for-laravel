@@ -14,7 +14,8 @@ casts nested DTOs, converts iterable items, and serializes DTOs back to arrays o
 
 ## Requirements
 
-- PHP `^8.4`
+- PHP `^8.5` (PHP 8.4 users can stay on SSD 1.1.1).
+- The consuming project must provide the Illuminate runtime (contracts, support, and Eloquent database components). Laravel 13 is verified; standalone PHP without Illuminate is not supported. The package does not pin an additional Illuminate major in Composer.
 
 ## Installation
 
@@ -143,7 +144,39 @@ class TagsDto extends BaseDto
 }
 ```
 
-The item type may be another `BaseDto` class or any class that can be instantiated from one value.
+The item type may be another `BaseDto` class, a backed enum, a compatible interface instance, or a class that can be instantiated from one value. Custom value objects need an explicit reversible representation for JSON persistence; a constructor accepting a scalar does not automatically make a serialized object reversible.
+
+## Backed Enums
+
+String-backed and int-backed enums can be hydrated from their exact backing values or existing cases. Nullable properties and enum items in `ToIterable` are supported.
+
+```php
+use Pepperfm\Ssd\Attributes\ToIterable;
+use Pepperfm\Ssd\BaseDto;
+
+enum Status: string
+{
+    case Active = 'active';
+    case Disabled = 'disabled';
+}
+
+class UserStatusDto extends BaseDto
+{
+    public ?Status $status = null;
+
+    #[ToIterable(ToIterable::ARRAY, Status::class)]
+    public array $history = [];
+}
+
+$dto = UserStatusDto::make(
+    status: 'active',
+    history: ['disabled', Status::Active],
+);
+```
+
+Typed properties and `toArray()` retain enum cases; JSON encodes their backing values. Invalid backing values throw `ValueError`; incompatible backing types throw `TypeError`. No implicit UnitEnum or DateTime conversion is performed.
+
+Compatible typed interfaces and abstract DTOs accept existing concrete instances rather than flattening them. For iterable interface or abstract DTO items, native arrays and traversable containers retain compatible items. An abstract DTO or interface cannot be hydrated from a plain array without a concrete type. Concrete nested DTOs, concrete collections previously reconstructed from Arrayable inputs, and `collect()` retain their existing copy semantics. Other compatible objects are retained where appropriate. A standard Laravel Collection passed as the whole payload preserves those instances only for interface or abstract DTO declarations; other fields retain the previous normalization and copy semantics. Custom Arrayable wrappers and collection subclasses still use their own toArray() contract. If that representation flattens the original instances, pass an associative array containing the instances instead.
 
 ## Key Mapping
 
@@ -237,6 +270,9 @@ Casts run through Eloquent model attributes; raw query-builder updates and JSON-
 For collection casts, annotate model properties as `Collection<array-key, EntryDto>|null` where static analysis requires it.
 
 ## Serialization
+
+Native arrays and arrays returned by Arrayable values are normalized recursively. Standard Laravel collections preserve keys. ArrayObject, ArrayIterator and non-Arrayable value objects retain their object representation in public `toArray()`; JSON encoding follows their own representation. Arbitrary iterable containers are not automatically reversible or covered by in-place identity tracking. For cyclic DTO graphs or arrays nested 512 levels deep, serialization fails rather than recursing indefinitely. One-shot iterable inputs are consumed during hydration, not treated as repeatable storage containers.
+
 
 ```php
 $dto->toArray();

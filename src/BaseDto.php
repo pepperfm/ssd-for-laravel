@@ -18,7 +18,7 @@ abstract class BaseDto implements \JsonSerializable, Arrayable, Castable
     public function __construct(mixed ...$params)
     {
         $payload = $this->normalizeParams($params);
-        $metadata = static::metadata();
+        $metadata = self::metadata();
 
         foreach ($payload as $key => $value) {
             $resolved = self::resolvePropertyName($key, $metadata['lookup']);
@@ -33,7 +33,7 @@ abstract class BaseDto implements \JsonSerializable, Arrayable, Castable
 
     public function __get(string $name): mixed
     {
-        $metadata = static::metadata();
+        $metadata = self::metadata();
         $propertyName = self::resolvePropertyName($name, $metadata['lookup']);
 
         if ($propertyName === null || !isset($metadata['properties'][$propertyName])) {
@@ -50,7 +50,7 @@ abstract class BaseDto implements \JsonSerializable, Arrayable, Castable
 
     public function __set(string $name, mixed $value): void
     {
-        $metadata = static::metadata();
+        $metadata = self::metadata();
         $propertyName = self::resolvePropertyName($name, $metadata['lookup']);
 
         if ($propertyName === null || !isset($metadata['properties'][$propertyName])) {
@@ -62,7 +62,7 @@ abstract class BaseDto implements \JsonSerializable, Arrayable, Castable
 
     public function __isset(string $name): bool
     {
-        $metadata = static::metadata();
+        $metadata = self::metadata();
         $propertyName = self::resolvePropertyName($name, $metadata['lookup']);
 
         if ($propertyName === null || !isset($metadata['properties'][$propertyName])) {
@@ -90,6 +90,7 @@ abstract class BaseDto implements \JsonSerializable, Arrayable, Castable
 
     public static function make(...$params): static
     {
+        // @phpstan-ignore new.static (make forwards arguments to the consumer DTO constructor.)
         return new static(...$params);
     }
 
@@ -119,29 +120,32 @@ abstract class BaseDto implements \JsonSerializable, Arrayable, Castable
 
     public function toArray(): array
     {
-        $metadata = static::metadata();
-        $result = [];
+        /** @var array<int, true> $serializing */
+        static $serializing = [];
 
-        foreach ($metadata['properties'] as $name => $info) {
-            $reflection = $info['reflection'];
-
-            if (!$reflection->isInitialized($this)) {
-                continue;
-            }
-
-            $value = $this->$name;
-            if ($value instanceof self) {
-                $value = $value->toArray();
-            } elseif ($value instanceof Arrayable) {
-                $value = $value->toArray();
-            } elseif (is_array($value)) {
-                $value = $this->normalizeOutputArray($value);
-            }
-
-            $result[$this->serializedPropertyName($name, $info['mapName'])] = $value;
+        $objectId = spl_object_id($this);
+        if (isset($serializing[$objectId])) {
+            throw new \UnexpectedValueException('Recursive DTO serialization is not supported.');
         }
 
-        return $result;
+        $serializing[$objectId] = true;
+
+        try {
+            $metadata = self::metadata();
+            $result = [];
+
+            foreach ($metadata['properties'] as $name => $info) {
+                if (!$info['reflection']->isInitialized($this)) {
+                    continue;
+                }
+
+                $result[$info['serializedName']] = $this->normalizeOutputValue($this->$name);
+            }
+
+            return $result;
+        } finally {
+            unset($serializing[$objectId]);
+        }
     }
 
     public function jsonSerialize(): array

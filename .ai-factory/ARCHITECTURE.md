@@ -9,7 +9,7 @@
 ## Обоснование решения
 
 - **Тип проекта:** PHP-библиотека для DTO mapping и serialization.
-- **Tech stack:** PHP 8.3+, Laravel package, Composer, Pest.
+- **Tech stack:** PHP ^8.5, Laravel package, Composer, Pest, Pun, PHPStan.
 - **Ключевой фактор:** сохранить простую структуру, но не смешивать core DTO behavior с Laravel integration и test fixtures.
 
 ## Структура каталогов
@@ -17,12 +17,12 @@
 ```text
 src/
 ├── BaseDto.php                         # Ядро mapping, typed property assignment, serialization
-├── Casts/DtoCast.php                  # Eloquent JSON cast adapter
+├── DtoMetadata.php                    # Единый внутренний reflection/alias cache
+├── Concerns/                          # Core DTO traits
+├── Casts/                             # Eloquent JSON adapter, weak snapshots/patch
 ├── Attributes/                         # Декларативная настройка DTO fields
 │   ├── MapName.php
 │   └── ToIterable.php
-├── Facades/                            # Laravel facade compatibility layer
-│   └── SsdFacade.php
 └── Providers/                          # Laravel package integration
     └── SsdServiceProvider.php
 
@@ -41,8 +41,8 @@ tests/
 
 - Разрешено: `BaseDto` зависит от Laravel contracts/support (`Arrayable`, `Collection`, `Arr`) и собственных attributes. Контракт Castable делегирует работу с Eloquent в DtoCast.
 - Разрешено: attributes остаются простыми value objects и не зависят от `BaseDto`.
-- Разрешено: provider/facade зависят от Laravel package conventions.
-- Запрещено: core DTO behavior не должен зависеть от tests, fixtures, facade или service provider.
+- Разрешено: provider зависят от Laravel package conventions.
+- Запрещено: core DTO behavior не должен зависеть от tests, fixtures или service provider.
 - Запрещено: attributes не должны выполнять I/O, обращаться к контейнеру или менять runtime state.
 - Запрещено: tests fixtures не должны становиться частью public API.
 
@@ -50,6 +50,7 @@ tests/
 
 - Пользовательские DTO наследуют `Pepperfm\Ssd\BaseDto`.
 - Attributes (`MapName`, `ToIterable`) описывают mapping declaratively; `BaseDto` читает их через reflection metadata.
+- Не менять public toArray() shapes и copy semantics без явного согласования; произвольные value objects/iterables не получают универсальный serializer.
 - Laravel integration предоставляет package discovery и Eloquent DTO casts, но не должна менять поведение core mapping.
 - Tests проверяют публичное поведение через пользовательские DTO fixtures, а не через приватные методы.
 
@@ -58,14 +59,14 @@ tests/
 1. Public API сначала: поведение `BaseDto::make`, constructor, `toArray`, `jsonSerialize`, `only`, `except` должно оставаться предсказуемым.
 2. Минимум магии: transformations должны быть явными, локальными и покрытыми тестами.
 3. Attributes являются конфигурацией, а не сервисами.
-4. Reflection допустим только в ядре и должен оставаться кэшированным.
+4. Reflection metadata централизован в DtoMetadata; Casts используют тот же источник aliases. WeakMap/WeakReference не удерживают уничтоженные DTO и модели. No-op не переписывает JSON, неоднозначная мутация fail-closed до SQL.
 5. Laravel integration не должна протекать в тестовые fixtures и core mapping beyond required contracts.
 
 ## Примечание по организации кода
 
-- **Новый код:** следуйте текущим техническим границам (`BaseDto`, `Attributes`, `Providers`, `Facades`, `tests`).
+- **Новый код:** следуйте текущим техническим границам (`BaseDto`, `Attributes`, `Providers`, `DtoMetadata`, `Casts`, `tests`).
 - **Существующий код:** документируйте текущую структуру как рабочую baseline; не вводите новые слои без задачи и понятной выгоды.
-- **Interoperability:** если появится дополнительная интеграция, держите её рядом с provider/facade или в отдельной технической папке, не смешивая с core DTO logic.
+- **Interoperability:** если появится дополнительная интеграция, держите её рядом с provider или в отдельной технической папке, не смешивая с core DTO logic.
 
 ## Примеры кода
 

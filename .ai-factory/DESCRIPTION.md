@@ -13,25 +13,27 @@
 - Явное переименование полей через attribute `MapName`.
 - Преобразование коллекций и массивов вложенных DTO через attribute `ToIterable`.
 - Рекурсивная сериализация вложенных DTO, `Arrayable` объектов и массивов.
-- Интеграция с Laravel package discovery через service provider и facade.
+- BackedEnum hydration, typed interfaces, предсказуемая metadata validation.
+- Eloquent casts для DTO и typed collections, сохранение исходного JSON при no-op и fail-closed для неоднозначных мутаций.
+- Интеграция с Laravel package discovery через service provider.
 
 ## Tech Stack
 
-- **Язык:** PHP 8.3+
-- **Framework:** Laravel package, совместимость с Laravel 10.20+
+- **Язык:** PHP ^8.5
+- **Framework:** Laravel package, проверен Laravel 13; Illuminate runtime предоставляет consumer
 - **Package manager:** Composer
-- **Testing:** Pest 4, PHPUnit, Orchestra Testbench
-- **Code style:** Laravel Pint, php-cs-fixer, StyleCI preset `laravel`
+- **Testing:** Pest 4, PHPUnit, Orchestra Testbench, PHPStan level 5
+- **Code style:** Pun
 - **CI:** GitHub Actions workflow `run-tests`
-- **Database/ORM:** отсутствуют; пакет не владеет persistence-слоем
+- **Database/ORM:** Eloquent JSON/JSONB casts; пакет не владеет таблицами/подключениями, SQLite и PostgreSQL integration tests
 
 ## Архитектурные заметки
 
 Код организован как небольшая библиотека с техническими ролями:
 
-- `src/BaseDto.php` содержит ядро поведения DTO: reflection metadata cache, нормализацию входа, присвоение typed properties, преобразование iterable-значений и сериализацию.
+- `src/BaseDto.php` содержит ядро поведения DTO: нормализацию входа, присвоение typed properties, преобразование iterable-значений и сериализацию.
 - `src/Attributes/` содержит декларативную конфигурацию полей DTO.
-- `src/Providers/` и `src/Facades/` отвечают только за Laravel-интеграцию.
+- `src/DtoMetadata.php` — единый внутренний reflection cache; `src/Casts/` — persistence adapter с weak provenance; `src/Providers/` — Laravel-интеграция.
 - `config/config.php` является package config placeholder.
 - `tests/` фиксируют поведение через Pest unit tests, fixtures и arch test.
 

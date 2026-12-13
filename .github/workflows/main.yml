@@ -13,7 +13,7 @@ jobs:
             fail-fast: true
             matrix:
                 os: [ubuntu-latest]
-                php: [8.4, 8.5]
+                php: [8.5]
                 stability: [prefer-stable]
 
         name: P${{ matrix.php }} - Laravel 13 - ${{ matrix.stability }} - ${{ matrix.os }}
@@ -26,8 +26,8 @@ jobs:
               uses: shivammathur/setup-php@v2
               with:
                   php-version: ${{ matrix.php }}
-                  extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, bcmath, soap, intl, gd, exif, iconv, imagick, fileinfo
-                  coverage: none
+                  extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, pdo_pgsql, bcmath, soap, intl, gd, exif, iconv, imagick, fileinfo
+                  coverage: xdebug
 
             - name: Setup problem matchers
               run: |
@@ -49,5 +49,27 @@ jobs:
 
             - name: Check style
               run: composer lint
-            - name: Execute tests
+            - name: Static analysis
+              run: composer analyse
+            - name: Execute SQLite and architecture tests
               run: composer test
+            - name: PostgreSQL JSONB tests
+              run: |
+                  set -euo pipefail
+                  if ! command -v pg_config >/dev/null || [[ ! -x "$(pg_config --bindir)/initdb" ]]; then
+                      sudo apt-get update
+                      sudo apt-get install -y postgresql
+                  fi
+                  pgbin=$(pg_config --bindir)
+                  tmp=$(mktemp -d /tmp/ssd-ci.XXXXXX)
+                  cleanup() {
+                      "$pgbin/pg_ctl" -D "$tmp/data" -m fast -w stop >/dev/null 2>&1 || true
+                      rm -rf "$tmp"
+                  }
+                  trap cleanup EXIT
+                  "$pgbin/initdb" -D "$tmp/data" --no-locale -E UTF8 -A trust -U ssd_test
+                  "$pgbin/pg_ctl" -D "$tmp/data" -l "$tmp/server.log" -o "-k $tmp -h '' -p 55439" -w start
+                  "$pgbin/createdb" -h "$tmp" -p 55439 -U ssd_test ssd_tests
+                  SSD_TEST_PG_SOCKET="$tmp" SSD_TEST_PG_PORT=55439 php vendor/bin/pest tests/Unit/DtoCastTest.php
+            - name: Coverage
+              run: XDEBUG_MODE=coverage composer test-coverage

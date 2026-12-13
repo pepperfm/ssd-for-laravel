@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Pepperfm\Ssd\Casts;
 
 use Pepperfm\Ssd\BaseDto;
-use Pepperfm\Ssd\Attributes\MapName;
+use Pepperfm\Ssd\DtoMetadata;
 use Pepperfm\Ssd\Concerns\ResolvesDtoPropertyNames;
 use Illuminate\Support\Collection;
 
@@ -15,9 +15,6 @@ use Illuminate\Support\Collection;
 final class DtoCastPatch
 {
     use ResolvesDtoPropertyNames;
-
-    /** @var array<class-string<BaseDto>, array{array<string, string>, array<string, string>}> */
-    private static array $propertyMaps = [];
 
     public static function merge(DtoCastSnapshot $snapshot, string $normalized, BaseDto|Collection $value): string
     {
@@ -206,36 +203,12 @@ final class DtoCastPatch
 
     private static function propertyMap(BaseDto $dto): array
     {
-        $class = $dto::class;
-        if (isset(self::$propertyMaps[$class])) {
-            return self::$propertyMaps[$class];
+        $metadata = DtoMetadata::for($dto::class);
+        if ($metadata['ambiguousSerialization']) {
+            self::ambiguous();
         }
 
-        $properties = [];
-        $lookup = [];
-        $reflection = new \ReflectionClass($class);
-
-        foreach ($reflection->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
-            if ($property->isStatic()) {
-                continue;
-            }
-
-            $name = $property->getName();
-            $mapName = ($property->getAttributes(MapName::class)[0] ?? null)?->newInstance()->name;
-            $serialized = self::serializedPropertyName($name, $mapName);
-
-            if (isset($properties[$serialized])) {
-                self::ambiguous();
-            }
-
-            $properties[$serialized] = $name;
-
-            foreach (self::propertyAliases($name, $mapName) as $alias) {
-                $lookup[strtolower($alias)] = $name;
-            }
-        }
-
-        return self::$propertyMaps[$class] = [$properties, $lookup];
+        return [$metadata['serializedLookup'], $metadata['lookup']];
     }
 
     private static function ambiguous(): never

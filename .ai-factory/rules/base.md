@@ -17,7 +17,7 @@
 - `src/BaseDto.php` - ядро DTO и основное место поведения mapping/serialization.
 - `src/Attributes/` - декларативные attributes без бизнес-логики и I/O.
 - `src/Providers/` - Laravel service provider и публикация package config.
-- `src/Facades/` - Laravel facade compatibility layer.
+- `src/DtoMetadata.php` - единый внутренний cache reflection/aliases; `src/Casts/` - Eloquent JSON/JSONB persistence.
 - `config/` - package configuration placeholder.
 - `tests/Fixtures/` - DTO fixtures для unit tests.
 - `tests/Unit/` - поведенческие Pest tests, сгруппированные по сценариям данных.
@@ -39,11 +39,12 @@
 
 - Production-код библиотеки не должен писать в stdout/stderr и не должен использовать debug helpers.
 - Arch test запрещает использование `dd`, `dump`, `env`, `ray`.
-- `spatie/laravel-ray` является dev dependency и не должен попадать в runtime-поведение пакета.
+- Не добавлять Ray или другие debug dependencies в runtime.
 
 ## Тестирование
 
 - Основной запуск: `composer test`.
-- Style checks: `composer lint`.
+- Style checks: `composer lint`; static analysis: `composer analyse` (PHPStan level 5).
+- PHP ^8.5; Laravel 13 проверен. После core changes прогонять BaseDtoContractTest, DtoCastTest; перед release обязательный реальный PostgreSQL JSONB suite.
 - Pest tests используют closures, datasets через `->with(...)` и fixtures из `tests/Fixtures`.
 - Для изменения mapping/serialization добавляйте тесты на оба пути создания DTO: `make(...)` и `new ...`.

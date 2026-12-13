@@ -243,3 +243,348 @@ test('it maps only public instance properties without leaking internal state', f
 
     expect(\Pepperfm\Ssd\Tests\Fixtures\NonPayloadPropertiesDto::$version)->toBe('internal');
 });
+
+test('constructor and make accept equivalent object and iterable payloads', function (): void {
+    $payload = ['value' => 'example', 'ignored' => true];
+    foreach ([$payload, (object) $payload, collect($payload), new \ArrayIterator($payload)] as $input) {
+        expect(ContractChildDto::make($input)->toArray())->toBe(['value' => 'example', 'label' => null])
+            ->and((new ContractChildDto($input))->toArray())->toBe(['value' => 'example', 'label' => null]);
+    }
+
+    expect(ContractChildDto::make(null)->toArray())->toBe(['label' => null])
+        ->and(ContractChildDto::make(42)->toArray())->toBe(['label' => null]);
+});
+
+test('existing nested dto and collect preserve the independent copy contract', function (): void {
+    $child = ContractChildDto::make(value: 'original');
+    $parent = ContractDto::make(child: $child);
+    $fromArray = ContractChildDto::collect(['key' => $child]);
+    $fromCollection = ContractChildDto::collect(collect(['key' => $child]));
+
+    expect($parent->child)->not->toBe($child)
+        ->and($fromArray['key'])->not->toBe($child)
+        ->and($fromCollection['key'])->not->toBe($child);
+
+    $parent->child->value = 'changed';
+    $fromArray['key']->value = 'changed';
+
+    expect($child->value)->toBe('original')
+        ->and($fromCollection['key']->value)->toBe('original');
+});
+
+test('array object and arbitrary value object public representations remain compatible', function (): void {
+    $dto = ArrayObjectIterableDto::make(items: ['key' => ['value' => 'value']]);
+    $value = ValueObjectIterableDto::make(items: ['value']);
+
+    expect($dto->toArray()['items'])->toBe($dto->items)
+        ->and($value->toArray()['items'][0])->toBe($value->items[0]);
+});
+
+test('dnf types are rejected rather than silently ignoring intersections', function (): void {
+    $dto = new class extends \Pepperfm\Ssd\BaseDto {
+        public (\Countable&\Iterator)|string $value;
+    };
+})->throws(\LogicException::class, 'unsupported intersection');
+
+test('iterable metadata rejects incompatible builtin property types', function (): void {
+    $dto = new class extends \Pepperfm\Ssd\BaseDto {
+        #[\Pepperfm\Ssd\Attributes\ToIterable(\Pepperfm\Ssd\Attributes\ToIterable::ARRAY)]
+        public string $items;
+    };
+})->throws(\LogicException::class, 'ToIterable');
+
+test('iterable metadata accepts array or traversable compatible declarations', function (): void {
+    $dto = new class (items: ['key' => 'value']) extends \Pepperfm\Ssd\BaseDto {
+        #[\Pepperfm\Ssd\Attributes\ToIterable(\Pepperfm\Ssd\Attributes\ToIterable::ARRAY)]
+        public iterable $items;
+    };
+
+    expect($dto->items)->toBe(['key' => 'value']);
+});
+
+test('self and parent property types resolve against the declaring class', function (): void {
+    $dto = new class (child: ['value' => 'nested']) extends ContractChildDto {
+        public parent $child;
+    };
+
+    expect($dto->child)->toBeInstanceOf(ContractChildDto::class)
+        ->and($dto->child->value)->toBe('nested');
+});
+
+test('backed enums hydrate and round trip without losing keys or cases', function (): void {
+    $payload = ['external_status' => 'active', 'priority' => 1, 'priorities' => ['a' => 0, 'b' => 1]];
+    foreach ([\Pepperfm\Ssd\Tests\Fixtures\EnumDto::make($payload), new \Pepperfm\Ssd\Tests\Fixtures\EnumDto($payload)] as $dto) {
+        expect($dto->status)->toBe(\Pepperfm\Ssd\Tests\Fixtures\StringStatus::Active)
+            ->and($dto->priority)->toBe(\Pepperfm\Ssd\Tests\Fixtures\IntStatus::Ready)
+            ->and($dto->priorities)->toBe(['a' => \Pepperfm\Ssd\Tests\Fixtures\IntStatus::Pending, 'b' => \Pepperfm\Ssd\Tests\Fixtures\IntStatus::Ready])
+            ->and(json_decode(json_encode($dto, JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR))->toBe($payload);
+    }
+
+    $dto = \Pepperfm\Ssd\Tests\Fixtures\EnumDto::make(
+        status: \Pepperfm\Ssd\Tests\Fixtures\StringStatus::Disabled,
+        priority: null,
+        priorities: [\Pepperfm\Ssd\Tests\Fixtures\IntStatus::Ready],
+    );
+
+    expect($dto->status)->toBe(\Pepperfm\Ssd\Tests\Fixtures\StringStatus::Disabled)
+        ->and($dto->priority)->toBeNull()
+        ->and($dto->priorities[0])->toBe(\Pepperfm\Ssd\Tests\Fixtures\IntStatus::Ready);
+});
+
+test('invalid enum backing values and types are not coerced', function (array $payload, string $exception): void {
+    expect(fn() => \Pepperfm\Ssd\Tests\Fixtures\EnumDto::make($payload))->toThrow($exception);
+})->with([
+    [['status' => 'unknown'], \ValueError::class],
+    [['status' => 1], \TypeError::class],
+    [['priority' => '1'], \TypeError::class],
+    [['priority' => 5], \ValueError::class],
+    [['priorities' => [5]], \ValueError::class],
+]);
+
+test('typed arrayable interfaces retain instances while concrete collections remain independent', function (): void {
+    $collection = collect(['key' => 'value']);
+    $dto = new class (contract: $collection, concrete: $collection) extends \Pepperfm\Ssd\BaseDto {
+        public \Illuminate\Contracts\Support\Arrayable $contract;
+
+        public \Illuminate\Support\Collection $concrete;
+    };
+
+    expect($dto->contract)->toBe($collection)
+        ->and($dto->concrete)->not->toBe($collection)
+        ->and($dto->concrete->all())->toBe($collection->all());
+
+    $dto->concrete->put('key', 'changed');
+    expect($collection->get('key'))->toBe('value');
+});
+
+test('abstract dto properties accept concrete instances without guessing a subtype', function (): void {
+    $child = ContractChildDto::make(value: 'concrete');
+    $dto = new class (child: $child) extends \Pepperfm\Ssd\BaseDto {
+        public \Pepperfm\Ssd\BaseDto $child;
+    };
+
+    expect($dto->child)->toBe($child);
+    expect(fn() => $dto::make(child: ['value' => 'missing type']))->toThrow(\UnexpectedValueException::class);
+});
+
+test('self types hydrate the declaring dto class', function (): void {
+    $dto = new class (child: ['value' => 'nested']) extends ContractChildDto {
+        public ?self $child = null;
+    };
+
+    expect($dto->child)->toBeInstanceOf($dto::class)
+        ->and($dto->child->value)->toBe('nested');
+});
+
+test('iterable collection constructor must accept an array payload', function (): void {
+    new class extends \Pepperfm\Ssd\BaseDto {
+        #[\Pepperfm\Ssd\Attributes\ToIterable(\SplFixedArray::class)]
+        public \SplFixedArray $items;
+    };
+})->throws(\LogicException::class, 'instantiable from an array');
+
+test('ready enumerable containers still convert iterable item types', function (): void {
+    $dto = ArrayObjectIterableDto::make(items: new \ArrayObject(['key' => ['value' => 'nested']]));
+
+    expect($dto->items['key'])->toBeInstanceOf(ContractChildDto::class)
+        ->and($dto->items['key']->value)->toBe('nested');
+});
+
+test('nested arrays from arrayable containers are normalized recursively', function (): void {
+    $dto = new class extends \Pepperfm\Ssd\BaseDto {
+        public \Illuminate\Support\Collection $items;
+    };
+    $dto->items = collect(['key' => ['child' => ContractChildDto::make(value: 'nested')]]);
+
+    expect($dto->toArray())->toBe(['items' => ['key' => ['child' => ['value' => 'nested', 'label' => null]]]]);
+});
+
+test('one shot iterator inputs are consumed once during hydration', function (): void {
+    $input = (static function (): \Generator {
+        yield 'key' => ['value' => 'nested'];
+    })();
+
+    $dto = ArrayObjectIterableDto::make(items: $input);
+
+    expect($dto->items['key']->value)->toBe('nested')
+        ->and(json_decode(json_encode($dto, JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR))
+        ->toBe(['items' => ['key' => ['value' => 'nested', 'label' => null]]]);
+});
+
+test('recursive dto graphs fail and the dto remains usable afterwards', function (): void {
+    $dto = new class extends \Pepperfm\Ssd\BaseDto {
+        public ?self $child = null;
+    };
+    $dto->child = $dto;
+
+    expect(fn() => $dto->toArray())->toThrow(\UnexpectedValueException::class, 'Recursive');
+    $dto->child = null;
+
+    expect($dto->toArray())->toBe(['child' => null]);
+});
+
+test('recursive native arrays fail before exhausting the stack', function (): void {
+    $dto = new class extends \Pepperfm\Ssd\BaseDto {
+        public array $items = [];
+    };
+    $items = [];
+    $items['self'] = &$items;
+    $dto->items = $items;
+
+    expect(fn() => $dto->toArray())->toThrow(\UnexpectedValueException::class);
+    $dto->items = ['key' => 'value'];
+
+    expect($dto->toArray())->toBe(['items' => ['key' => 'value']]);
+});
+
+test('recursive standard collections fail without exhausting the stack', function (): void {
+    $dto = new class extends \Pepperfm\Ssd\BaseDto {
+        public \Illuminate\Support\Collection $items;
+    };
+    $dto->items = collect();
+    $dto->items->push($dto->items);
+
+    expect(fn() => $dto->toArray())->toThrow(\UnexpectedValueException::class);
+    $dto->items = collect(['value']);
+
+    expect($dto->toArray())->toBe(['items' => ['value']]);
+});
+
+test('serialization guard does not reserve a consumer property name', function (): void {
+    $text = new class (serializing: 'yes') extends \Pepperfm\Ssd\BaseDto {
+        public string $serializing;
+    };
+    $flag = new class (serializing: true) extends \Pepperfm\Ssd\BaseDto {
+        public bool $serializing = false;
+    };
+
+    expect($text->toArray())->toBe(['serializing' => 'yes'])
+        ->and($text->toArray())->toBe(['serializing' => 'yes'])
+        ->and($flag->toArray())->toBe(['serializing' => true])
+        ->and($flag->serializing)->toBeTrue();
+});
+
+test('iterable interfaces retain compatible elements from native and enumerable containers', function (string $container): void {
+    $child = ContractChildDto::make(value: 'existing');
+    $items = ['key' => $child];
+    $input = match ($container) {
+        'array' => $items,
+        'collection' => collect($items),
+        'iterator' => new \ArrayIterator($items),
+        'generator' => (static function () use ($items): \Generator { yield from $items; })(),
+    };
+
+    $dto = new class (items: $input) extends \Pepperfm\Ssd\BaseDto {
+        #[\Pepperfm\Ssd\Attributes\ToIterable(\Pepperfm\Ssd\Attributes\ToIterable::ARRAY, \Illuminate\Contracts\Support\Arrayable::class)]
+        public array $items;
+    };
+
+    expect($dto->items)->toBe($items)
+        ->and($dto->items['key'])->toBe($child);
+    expect(fn() => $dto::make(items: collect(['invalid' => ['value' => 'payload']])))->toThrow(\UnexpectedValueException::class);
+})->with(['array', 'collection', 'iterator', 'generator']);
+
+test('iterable abstract dto declarations accept concrete instances but never guess a subtype', function (): void {
+    $child = ContractChildDto::make(value: 'existing');
+    $dto = new class (items: collect(['key' => $child])) extends \Pepperfm\Ssd\BaseDto {
+        #[\Pepperfm\Ssd\Attributes\ToIterable(\Pepperfm\Ssd\Attributes\ToIterable::ARRAY, \Pepperfm\Ssd\BaseDto::class)]
+        public array $items;
+    };
+
+    expect($dto->items['key'])->toBe($child);
+    expect(fn() => $dto::make(items: [['value' => 'payload']]))->toThrow(\UnexpectedValueException::class);
+});
+
+test('concrete iterable dto items retain the previous collection and array copy contracts', function (): void {
+    $child = ContractChildDto::make(value: 'existing');
+    $collection = collect(['key' => $child]);
+    $dto = new class (items: $collection) extends \Pepperfm\Ssd\BaseDto {
+        #[\Pepperfm\Ssd\Attributes\ToIterable(\Illuminate\Support\Collection::class, ContractChildDto::class)]
+        public \Illuminate\Support\Collection $items;
+    };
+
+    expect($dto->items)->not->toBe($collection)
+        ->and($dto->items['key'])->not->toBe($child);
+    $dto->items['key']->value = 'changed';
+    expect($child->value)->toBe('existing')
+        ->and($dto::make(items: ['key' => $child])->items['key'])->toBe($child);
+});
+
+test('collection payload preserves compatible interface and abstract dto instances', function (): void {
+    $child = ContractChildDto::make(value: 'existing');
+    $items = collect(['key' => $child]);
+    $dto = new class extends \Pepperfm\Ssd\BaseDto {
+        #[\Pepperfm\Ssd\Attributes\MapName('external_contract')]
+        public \Illuminate\Contracts\Support\Arrayable $contract;
+
+        public \Pepperfm\Ssd\BaseDto $abstractChild;
+
+        #[\Pepperfm\Ssd\Attributes\ToIterable(\Pepperfm\Ssd\Attributes\ToIterable::ARRAY, \Illuminate\Contracts\Support\Arrayable::class)]
+        public array $items;
+
+        #[\Pepperfm\Ssd\Attributes\ToIterable(\Pepperfm\Ssd\Attributes\ToIterable::ARRAY, \Pepperfm\Ssd\BaseDto::class)]
+        public array $abstractItems;
+    };
+
+    $payload = [
+        'external_contract' => $child,
+        'abstract_child' => $child,
+        'items' => $items,
+        'abstract_items' => $items,
+    ];
+    $class = $dto::class;
+
+    foreach ([$class::make(collect($payload)), new $class(collect($payload))] as $result) {
+        expect($result->contract)->toBe($child)
+            ->and($result->abstractChild)->toBe($child)
+            ->and($result->items)->toBe(['key' => $child])
+            ->and($result->abstractItems)->toBe(['key' => $child]);
+    }
+});
+
+test('collection payload preserves established normalization and copy semantics for other properties', function (): void {
+    $child = ContractChildDto::make(value: 'existing');
+    $items = collect(['key' => $child]);
+    $dto = new class extends \Pepperfm\Ssd\BaseDto {
+        public ContractChildDto $child;
+
+        public \Illuminate\Support\Collection $concrete;
+
+        #[\Pepperfm\Ssd\Attributes\ToIterable(\Illuminate\Support\Collection::class, ContractChildDto::class)]
+        public \Illuminate\Support\Collection $typedItems;
+
+        public mixed $mixedValue;
+
+        public array $plainArray;
+    };
+
+    $payload = collect([
+        'child' => $child,
+        'concrete' => $items,
+        'typed_items' => $items,
+        'mixed_value' => $child,
+        'plain_array' => $items,
+    ]);
+    $class = $dto::class;
+
+    foreach ([$class::make($payload), new $class($payload)] as $result) {
+        expect($result->child)->not->toBe($child)
+            ->and($result->concrete)->not->toBe($items)
+            ->and($result->concrete->all())->toBe(['key' => $child->toArray()])
+            ->and($result->typedItems['key'])->not->toBe($child)
+            ->and($result->mixedValue)->toBe($child->toArray())
+            ->and($result->plainArray)->toBe(['key' => $child->toArray()]);
+    }
+});
+
+test('custom collection payloads retain their own arrayable representation', function (): void {
+    $payload = new class (['value' => 'raw']) extends \Illuminate\Support\Collection {
+        public function toArray(): array
+        {
+            return ['value' => 'custom'];
+        }
+    };
+
+    expect(ContractChildDto::make($payload)->value)->toBe('custom')
+        ->and((new ContractChildDto($payload))->value)->toBe('custom');
+});

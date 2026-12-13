@@ -754,3 +754,59 @@ test('previously used dto without matching provenance cannot overwrite another m
     expect($target->profile->displayName)->toBe('old')
         ->and($source->profile)->toBe($dto);
 });
+
+test('backed enums round trip through single and collection casts preserving unknown fields', function (): void {
+    $raw = '{"external_status":"active","priority":0,"future":42}';
+    $entries = '[{"external_status":"active","priority":0,"future":43}]';
+    $id = app('db')->table('dto_cast_models')->insertGetId(['profile' => $raw, 'entries' => $entries]);
+    $model = \Pepperfm\Ssd\Tests\Fixtures\EnumCastModel::query()->findOrFail($id);
+    $before = $model->getRawOriginal();
+
+    expect($model->profile->status)->toBe(\Pepperfm\Ssd\Tests\Fixtures\StringStatus::Active)
+        ->and($model->entries[0]->priority)->toBe(\Pepperfm\Ssd\Tests\Fixtures\IntStatus::Pending)
+        ->and($model->getAttributes())->toBe($before);
+
+    $model->profile->status = \Pepperfm\Ssd\Tests\Fixtures\StringStatus::Disabled;
+    $model->entries[0]->priority = \Pepperfm\Ssd\Tests\Fixtures\IntStatus::Ready;
+    $model->save();
+
+    $fresh = $model->fresh();
+    expect($fresh->profile->status)->toBe(\Pepperfm\Ssd\Tests\Fixtures\StringStatus::Disabled)
+        ->and($fresh->entries[0]->priority)->toBe(\Pepperfm\Ssd\Tests\Fixtures\IntStatus::Ready)
+        ->and(json_decode($fresh->getRawOriginal('profile'), true, flags: JSON_THROW_ON_ERROR))->toEqual(['external_status' => 'disabled', 'priority' => 0, 'future' => 42])
+        ->and(json_decode($fresh->getRawOriginal('entries'), true, flags: JSON_THROW_ON_ERROR))->toEqual([['external_status' => 'active', 'priority' => 1, 'future' => 43]]);
+});
+
+test('array iterator mutations preserve original json shape and unknown fields', function (string $raw): void {
+    $model = (new DtoCastModel())->mergeCasts([
+        'profile' => \Pepperfm\Ssd\Tests\Fixtures\ArrayIteratorIterableDto::class,
+    ])->setRawAttributes(['profile' => $raw], true);
+
+    expect($model->profile->items)->toBeInstanceOf(\ArrayIterator::class)
+        ->and($model->getAttributes()['profile'])->toBe($raw);
+
+    $model->profile->items[0]->value = 'new';
+
+    $expected = json_decode($raw, flags: JSON_THROW_ON_ERROR);
+    if (is_array($expected->items)) {
+        $expected->items[0]->value = 'new';
+    } else {
+        $expected->items->{'0'}->value = 'new';
+    }
+
+    expect(json_decode($model->getAttributes()['profile'], flags: JSON_THROW_ON_ERROR))->toEqual($expected);
+})->with([
+    '{"items":[{"value":"old","future":42}]}',
+    '{"items":{"0":{"value":"old","future":42}}}',
+]);
+
+test('array iterator equal projection reordering fails closed', function (): void {
+    $raw = '{"items":[{"value":"same","future":1},{"value":"same","future":2}]}';
+    $model = (new DtoCastModel())->mergeCasts([
+        'profile' => \Pepperfm\Ssd\Tests\Fixtures\ArrayIteratorIterableDto::class,
+    ])->setRawAttributes(['profile' => $raw], true);
+    $items = $model->profile->items;
+    [$items[0], $items[1]] = [$items[1], $items[0]];
+
+    expect(fn() => $model->getAttributes())->toThrow(\UnexpectedValueException::class);
+});

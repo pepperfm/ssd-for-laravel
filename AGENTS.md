@@ -8,12 +8,12 @@
 
 ## Tech Stack
 
-- **Язык:** PHP 8.3+
-- **Framework:** Laravel package, совместимость с Laravel 10.20+
+- **Язык:** PHP ^8.5
+- **Framework:** Laravel package, проверен Laravel 13
 - **Package manager:** Composer
-- **Testing:** Pest 4, PHPUnit, Orchestra Testbench
+- **Testing:** Pest 4, PHPUnit, Orchestra Testbench, PHPStan level 5
 - **Code style:** Pun via `composer lint` and `composer lint-hard`
-- **Database/ORM:** Eloquent JSON/JSONB casts; SQLite in integration tests
+- **Database/ORM:** Eloquent JSON/JSONB casts; SQLite и PostgreSQL JSONB в integration tests
 
 ## Структура проекта
 
@@ -23,7 +23,8 @@
 │   ├── BaseDto.php            # Основное поведение DTO
 │   ├── Casts/                # Eloquent DTO casts
 │   ├── Attributes/            # MapName и ToIterable attributes
-│   ├── Facades/               # Laravel facade
+│   ├── DtoMetadata.php        # Единый внутренний reflection cache
+│   ├── Concerns/              # Внутренние DTO traits
 │   └── Providers/             # Laravel service provider
 ├── config/                    # Package config placeholder
 ├── tests/                     # Pest tests, fixtures и base TestCase
@@ -38,7 +39,8 @@
 
 | Файл | Назначение |
 |---|---|
-| `src/BaseDto.php` | Ядро DTO: нормализация входа, metadata cache, property assignment, serialization. |
+| `src/DtoMetadata.php` | Общий внутренний cache metadata/aliases для core и persistence. |
+| `src/BaseDto.php` | Ядро DTO: нормализация входа, property assignment, serialization. |
 | `src/Attributes/MapName.php` | Attribute для явного имени поля во входных/выходных данных. |
 | `src/Attributes/ToIterable.php` | Attribute для преобразования iterable items во вложенные DTO/collection. |
 | `src/Providers/SsdServiceProvider.php` | Laravel package integration и публикация config. |
@@ -71,5 +73,5 @@
   - Неправильно: `git checkout master && git pull`
   - Правильно: сначала `git checkout master`, затем `git pull origin master`
 - Не перетирайте пользовательские изменения. В текущем репозитории уже могут быть незакоммиченные правки.
-- Для изменений поведения DTO запускайте самый узкий релевантный тест, обычно `composer test` или конкретный Pest-файл.
-- Не добавляйте runtime side effects в `BaseDto`, attributes, provider или facade без явного требования.
+- Для изменений поведения DTO запускайте самый узкий релевантный тест, обычно `composer test` или конкретный Pest-файл; после изменений hydration/metadata/serialization прогоняйте также DtoCastTest и PostgreSQL JSONB. Финальные проверки: composer lint, composer analyse, composer validate.
+- Не добавляйте runtime side effects в `BaseDto`, attributes, provider без явного требования.
