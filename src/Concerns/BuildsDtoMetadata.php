@@ -47,7 +47,11 @@ trait BuildsDtoMetadata
         $properties = [];
         $lookup = [];
 
-        foreach ($reflection->getProperties() as $property) {
+        foreach ($reflection->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
+            if ($property->isStatic()) {
+                continue;
+            }
+
             $name = $property->getName();
 
             $mapAttribute = $property->getAttributes(MapName::class);
@@ -64,19 +68,7 @@ trait BuildsDtoMetadata
                 'allowsNull' => $type['allowsNull'],
             ];
 
-            $aliases = [
-                $name,
-                str($name)->camel()->value(),
-                str($name)->snake()->value(),
-            ];
-
-            if ($mapName !== null) {
-                $aliases[] = $mapName;
-                $aliases[] = str($mapName)->camel()->value();
-                $aliases[] = str($mapName)->snake()->value();
-            }
-
-            foreach (array_unique($aliases) as $alias) {
+            foreach (self::propertyAliases($name, $mapName) as $alias) {
                 $normalizedAlias = strtolower($alias);
 
                 if (isset($lookup[$normalizedAlias]) && $lookup[$normalizedAlias] !== $name) {

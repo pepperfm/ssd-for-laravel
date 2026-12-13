@@ -8,6 +8,19 @@ trait ResolvesDtoPropertyNames
 {
     private const string REGEX_NUMERIC = '/(\D)(\d++)/';
 
+    private static function propertyAliases(string $name, ?string $mapName): array
+    {
+        $aliases = [$name, str($name)->camel()->value(), str($name)->snake()->value()];
+
+        if ($mapName !== null) {
+            $aliases[] = $mapName;
+            $aliases[] = str($mapName)->camel()->value();
+            $aliases[] = str($mapName)->snake()->value();
+        }
+
+        return array_unique($aliases);
+    }
+
     private static function resolvePropertyName(int|string $key, array $lookup): ?string
     {
         $candidates = [strtolower((string) $key)];
@@ -26,13 +39,9 @@ trait ResolvesDtoPropertyNames
         return null;
     }
 
-    private function serializedPropertyName(string $name, ?string $mapName): string
+    private static function serializedPropertyName(string $name, ?string $mapName): string
     {
-        if ($mapName !== null) {
-            return $mapName;
-        }
-
-        return str($name)
+        return $mapName ?? str($name)
             ->camel()
             ->replaceMatches(self::REGEX_NUMERIC, '\1_\2')
             ->value();

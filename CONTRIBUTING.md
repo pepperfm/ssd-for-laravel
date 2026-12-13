@@ -53,3 +53,13 @@ If the project maintainer has any additional requirements, you will find them li
 - **Send coherent history** - Make sure each individual commit in your pull request is meaningful. If you had to make multiple intermediate commits while developing, please [squash them](https://www.git-scm.com/book/en/v2/Git-Tools-Rewriting-History#Changing-Multiple-Commit-Messages) before submitting.
 
 **Happy coding**!
+
+## PostgreSQL JSONB regression tests
+
+The default Pest suite uses in-memory SQLite. To run the cast suite against an isolated PostgreSQL server, create a disposable database named `ssd_tests` owned by `ssd_test`, accessible through a local Unix socket with the configured test port. Never point these tests at a database containing application data: the test fixture table is recreated.
+
+```bash
+SSD_TEST_PG_SOCKET=/path/to/test/socket SSD_TEST_PG_PORT=55439 php vendor/bin/pest tests/Unit/DtoCastTest.php
+```
+
+The PostgreSQL-specific test verifies that the fixture uses an actual JSONB column. It is intentionally skipped in the SQLite run.

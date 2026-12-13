@@ -15,7 +15,17 @@ use Pepperfm\Ssd\BaseDto;
  */
 final class DtoCast implements CastsAttributes, SerializesCastableAttributes
 {
-    /** @param class-string<BaseDto> $dtoClass */
+    /**
+     * @var \WeakMap<BaseDto|Collection, DtoCastState>|null
+     */
+    private static ?\WeakMap $states = null;
+
+    /** @var \WeakMap<Model, array<string, \WeakReference|null>>|null */
+    private static ?\WeakMap $active = null;
+
+    /**
+     * @param class-string<BaseDto> $dtoClass
+     */
     public function __construct(
         private readonly string $dtoClass,
         private readonly bool $collection = false,
@@ -25,9 +35,83 @@ final class DtoCast implements CastsAttributes, SerializesCastableAttributes
     public function get(Model $model, string $key, mixed $value, array $attributes): BaseDto|Collection|null
     {
         if ($value === null) {
+            $this->rememberActive($model, $key, null);
+
             return null;
         }
 
+        $dto = $this->hydrateJson($value);
+        if ($dto !== null) {
+            $this->remember($model, $key, $dto, $value, $this->encode($dto), hydrated: true);
+        } else {
+            $this->rememberActive($model, $key, null);
+        }
+
+        return $dto;
+    }
+
+    public function set(Model $model, string $key, mixed $value, array $attributes): ?string
+    {
+        if ($value === null) {
+            $this->rememberActive($model, $key, null);
+
+            return null;
+        }
+
+        $raw = $attributes[$key] ?? null;
+        $state = is_object($value) ? (self::$states[$value] ?? null) : null;
+        $snapshot = $state?->find($model, $key, $raw);
+
+        if ($state !== null && ($snapshot === null || $snapshot->raw !== $raw)) {
+            $active = self::$active[$model] ?? [];
+
+            // Eloquent does not notify casts when it clears its object cache.
+            // A subsequent getter or assignment can establish a different active value.
+            // Otherwise a stale cache merge is indistinguishable from explicit reuse.
+            if (
+                $snapshot !== null
+                && !$state->hydrated
+                && array_key_exists($key, $active)
+                && $active[$key]?->get() !== $value
+            ) {
+                $snapshot = null;
+            } else {
+                throw new \UnexpectedValueException('Cannot safely reuse a DTO after its stored JSON changed. Assign a new DTO or array explicitly.');
+            }
+        }
+
+        $normalized = $this->encode($value);
+        $result = $normalized;
+
+        if ($snapshot !== null) {
+            if (DtoCastJson::equivalent($snapshot->normalized, $normalized) && $snapshot->hasSameObjects($value)) {
+                $state->remember($model, $snapshot);
+                $this->rememberActive($model, $key, $value);
+
+                return $snapshot->raw;
+            }
+
+            $result = DtoCastPatch::merge($snapshot, $normalized, $value);
+
+            if (
+                $result !== $normalized
+                && !DtoCastJson::equivalent($snapshot->normalized, $normalized)
+                && !DtoCastJson::equivalent($this->encode($this->hydrateJson($result)), $normalized)
+            ) {
+                throw new \UnexpectedValueException('The DTO mutation cannot be restored unambiguously from stored JSON.');
+            }
+        }
+        if ($value instanceof BaseDto || $value instanceof Collection) {
+            $this->remember($model, $key, $value, $result, $normalized);
+        } else {
+            $this->rememberActive($model, $key, null);
+        }
+
+        return $result;
+    }
+
+    private function hydrateJson(string $value): BaseDto|Collection|null
+    {
         $payload = json_decode($value, true, flags: JSON_THROW_ON_ERROR);
         if ($payload === null) {
             return null;
@@ -47,13 +131,31 @@ final class DtoCast implements CastsAttributes, SerializesCastableAttributes
         return $this->dtoClass::collect($payload);
     }
 
-    public function set(Model $model, string $key, mixed $value, array $attributes): ?string
-    {
-        if ($value === null) {
-            return null;
-        }
+    private function remember(
+        Model $model,
+        string $key,
+        BaseDto|Collection $value,
+        string $raw,
+        string $normalized,
+        bool $hydrated = false,
+    ): void {
+        self::$states ??= new \WeakMap();
+        $state = self::$states[$value] ??= new DtoCastState($hydrated);
+        $state->remember($model, new DtoCastSnapshot($key, $raw, $normalized, $value));
+        $this->rememberActive($model, $key, $value);
+    }
 
-        return json_encode($this->normalize($value, forStorage: true), JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+    private function rememberActive(Model $model, string $key, BaseDto|Collection|null $value): void
+    {
+        self::$active ??= new \WeakMap();
+        $attributes = self::$active[$model] ?? [];
+        $attributes[$key] = $value === null ? null : \WeakReference::create($value);
+        self::$active[$model] = $attributes;
+    }
+
+    private function encode(mixed $value): string
+    {
+        return DtoCastJson::encode($this->normalize($value, forStorage: true));
     }
 
     public function serialize(Model $model, string $key, mixed $value, array $attributes): ?array
@@ -67,28 +169,7 @@ final class DtoCast implements CastsAttributes, SerializesCastableAttributes
             return $firstValue === $secondValue;
         }
 
-        try {
-            return $this->canonicalJson(json_decode($firstValue, flags: JSON_THROW_ON_ERROR))
-                === $this->canonicalJson(json_decode($secondValue, flags: JSON_THROW_ON_ERROR));
-        } catch (\JsonException) {
-            // Allow replacing invalid stored JSON without treating it as equivalent.
-            return false;
-        }
-    }
-
-    private function canonicalJson(mixed $value): mixed
-    {
-        if ($value instanceof \stdClass) {
-            $properties = get_object_vars($value);
-            ksort($properties);
-
-            return ['object', array_map($this->canonicalJson(...), $properties)];
-        }
-        if (is_array($value)) {
-            return ['array', array_map($this->canonicalJson(...), $value)];
-        }
-
-        return $value;
+        return DtoCastJson::equivalent($firstValue, $secondValue);
     }
 
     private function normalize(mixed $value, bool $forStorage = false): array|\stdClass

@@ -188,9 +188,9 @@ $dto->except('links');
 
 ## Eloquent casts
 
-Every DTO extending \`BaseDto\` can be used as an Eloquent cast for a JSON or JSONB column.
+Every DTO extending `BaseDto` can be used as an Eloquent cast for a JSON or JSONB column.
 
-\`\`\`php
+```php
 protected function casts(): array
 {
     return [
@@ -198,13 +198,13 @@ protected function casts(): array
         'entries' => EntryDto::asCollection(),
     ];
 }
-\`\`\`
+```
 
-The collection cast can also be declared as \`EntryDto::class . ':collection'\`.
+The collection cast can also be declared as `EntryDto::class . ':collection'`.
 A single DTO cast accepts an associative array or a matching DTO instance.
 A collection cast accepts an array of DTO payloads or DTO instances, or a Laravel collection of matching DTO instances.
 
-\`\`\`php
+```php
 $model->profile = ['display_name' => 'Ada'];
 $model->entries = EntryDto::collect([['value' => 'first']]);
 $model->save();
@@ -212,17 +212,29 @@ $model->save();
 $model->profile->displayName = 'Grace';
 $model->entries->first()->value = 'updated';
 $model->save();
-\`\`\`
+```
 
 Eloquent caches DTO objects and collections, allowing in-place mutations to be persisted.
-When assigning a collection, use \`EntryDto::collect($payload)\` rather than \`collect($payload)\` so its items are already DTO instances.
-Plain arrays of payloads can be assigned directly. Collection keys are preserved.
+When assigning a collection, use `EntryDto::collect($payload)` rather than `collect($payload)` so its items are already DTO instances.
+Plain arrays of payloads can be assigned directly. Collection keys are preserved. In-place item mutations also preserve the original JSON object shape for numeric-key collections.
 SQL NULL remains null; an empty collection remains empty.
 Invalid JSON or incompatible payload shapes throw exceptions.
-The DTO's existing mapping and serialization rules apply to persisted data, including ignoring unknown keys.
+DTO mapping and model serialization still expose only declared public, non-static DTO properties.
+Unknown stored JSON fields are preserved when an attribute is read or saved unchanged, including aliases, omitted defaults and empty object/array shapes.
+
+Mutating the cached DTO or collection preserves unknown fields when the mapping is unambiguous. For nested DTOs inside arrays, Laravel collections, ArrayObject and ArrayIterator, the cast tracks object identity rather than guessing by array index. Arbitrary custom iterable containers are not covered by this identity guarantee; use explicit replacement for those containers.
+Reassigning the same cached instance is treated as a mutation, not as a full replacement.
+Assign a new DTO, a new collection of DTOs, an array, or null to replace the entire value intentionally.
+Previously assigned manually constructed DTOs can be reused after another explicit assignment or after reading the current attribute again.
+Eloquent does not notify casts when unset(), discardChanges() or setRawAttributes() clears its object cache. Reassigning an old instance immediately after such a reset can therefore be rejected, even if it was manually constructed. Use a new DTO or array for an explicit replacement, or read the current attribute first before reusing a manually constructed DTO. Reusing a previously assigned or hydrated instance on another model is rejected when there is no matching snapshot, even if the destination is null or missing. Use a new DTO or an array for an explicit replacement.
+
+Ambiguous changes (for example, duplicate aliases, removing or reordering items carrying unknown data, or JSON numbers that cannot be re-encoded without changing their numeric value) fail before writing with an exception.
+A shallow clone of a model shares its cached DTO objects and is not an independent editing context. A clone with an unavailable matching snapshot is rejected rather than guessed. Use fresh() or replicate() for independent hydration.
+Laravel may merge the old object cache during setRawAttributes(..., true). If the raw value changed, the cast rejects the stale merge; to reset raw attributes, clear the cache before syncing with setRawAttributes($attributes)->syncOriginal(), or use refresh().
+The cast does not implement optimistic locking or protect against concurrent updates from other processes.
 
 Casts run through Eloquent model attributes; raw query-builder updates and JSON-path updates do not perform DTO hydration.
-For collection casts, annotate model properties as \`Collection<array-key, EntryDto>|null\` where static analysis requires it.
+For collection casts, annotate model properties as `Collection<array-key, EntryDto>|null` where static analysis requires it.
 
 ## Serialization
 

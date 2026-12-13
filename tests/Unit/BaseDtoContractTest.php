@@ -218,3 +218,28 @@ test('it throws when a magic property cannot be resolved', function (): void {
 
     expect(fn() => $dto->missing)->toThrow(OutOfBoundsException::class);
 });
+
+test('it maps only public instance properties without leaking internal state', function (): void {
+    $payload = [
+        'value' => 'inherited',
+        'version' => 'ignored',
+        'secret' => 'ignored',
+        'internalName' => 'visible alias',
+        'read_only_value' => 'readonly',
+    ];
+
+    foreach ([\Pepperfm\Ssd\Tests\Fixtures\NonPayloadPropertiesDto::make($payload), new \Pepperfm\Ssd\Tests\Fixtures\NonPayloadPropertiesDto($payload)] as $dto) {
+        expect($dto->toArray())->toBe([
+            'internalName' => 'visible alias',
+            'readOnlyValue' => 'readonly',
+            'value' => 'inherited',
+            'label' => null,
+        ])->and($dto->internalName)->toBe('visible alias')
+            ->and(isset($dto->secret))->toBeFalse()
+            ->and(isset($dto->uninitialized_value))->toBeFalse()
+            ->and(fn() => $dto->secret)->toThrow(\OutOfBoundsException::class)
+            ->and(fn() => $dto->secret = 'ignored')->toThrow(\OutOfBoundsException::class);
+    }
+
+    expect(\Pepperfm\Ssd\Tests\Fixtures\NonPayloadPropertiesDto::$version)->toBe('internal');
+});

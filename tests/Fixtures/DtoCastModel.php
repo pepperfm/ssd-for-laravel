@@ -18,6 +18,7 @@ class DtoCastModel extends Model
     {
         return [
             'profile' => ContractDto::class,
+            'secondary_profile' => ContractDto::class,
             'entries' => ContractChildDto::asCollection(),
         ];
     }
