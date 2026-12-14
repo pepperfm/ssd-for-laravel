@@ -75,4 +75,4 @@ composer validate --strict --no-check-publish
 composer audit
 ```
 
-The default Pest suite includes architecture tests. PHPStan analyses package source at level 5. For HTML coverage, enable Xdebug coverage mode (or a compatible coverage driver), then run `XDEBUG_MODE=coverage composer test-coverage`. CI runs PHP 8.5, SQLite, PostgreSQL JSONB, Pun and static analysis; it also installs Xdebug for coverage. Do not claim another PHP or Laravel major is verified without running its tests.
+The default Pest suite includes architecture tests. PHPStan analyses package source at level 5. For HTML coverage, enable Xdebug coverage mode (or a compatible coverage driver), then run `XDEBUG_MODE=coverage composer test-coverage`. Run PHP 8.5, SQLite, PostgreSQL JSONB, Pun and static analysis checks locally before releasing. Automated CI is disabled. Do not claim another PHP or Laravel major is verified without running its tests.

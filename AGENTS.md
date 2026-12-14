@@ -30,7 +30,6 @@
 ├── tests/                     # Pest tests, fixtures и base TestCase
 │   ├── Fixtures/              # DTO fixtures для тестов
 │   └── Unit/                  # Unit scenarios для BaseDto creation
-├── .github/workflows/         # GitHub Actions workflow
 ├── .ai-factory/               # AI Factory context, rules, architecture
 └── .codex/                    # Project Codex config и skills
 ```
@@ -46,7 +45,6 @@
 | `src/Providers/SsdServiceProvider.php` | Laravel package integration и публикация config. |
 | `composer.json` | Package metadata, autoload, dev tools, scripts. |
 | `phpunit.xml.dist` | Конфигурация PHPUnit/Pest test suite. |
-| `.github/workflows/main.yml` | CI workflow `run-tests`. |
 
 ## Документация
 

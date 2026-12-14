@@ -24,7 +24,7 @@
 - **Package manager:** Composer
 - **Testing:** Pest 4, PHPUnit, Orchestra Testbench, PHPStan level 5
 - **Code style:** Pun
-- **CI:** GitHub Actions workflow `run-tests`
+- **Quality checks:** локальные Pest, Pun, PHPStan и PostgreSQL JSONB; автоматический CI отключён
 - **Database/ORM:** Eloquent JSON/JSONB casts; пакет не владеет таблицами/подключениями, SQLite и PostgreSQL integration tests
 
 ## Архитектурные заметки
